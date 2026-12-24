@@ -12,7 +12,10 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Modelled on a picture the owner showed: near-black, neutral dark glass, very round cards, big numbers, a slim icon rail on wide screens (names pop out on hover; the phone keeps labels). The owner found the navy version too light.
 - Solid tiles have a job: `--mint` = progress, `--cream` = today or time, `--coral` = needs attention. Only a few per page.
 - Inside a tile the colour variables are redefined for a light background (see "colour tiles" in the CSS), so never hard-code a colour inside a card.
-- `--accent` is mint: current page, progress, the main button of a card.
+- `--accent` is the chosen colour (mint by default): current page, progress, the main button of a card.
+- Themes: light or dark, colour sets, background tint and corners are all CSS variables set from Appearance (`applyLook`). Every colour must be a variable, or it breaks in the light theme. Test a new element in both.
+- The colour set, own accent, tint and corners are one synced setting (`set-look`). Theme (`ui.mode`), compact spacing (`ui.dense`) and motion are per device.
+- `--mint`, `--cream` and `--coral` are the names of the three tile slots; their colours change with the colour set.
 - Fixed mark colours: Job and money in `--blue`, UGC and money out `--pink`, overdue `--warn`. Use the variables.
 - Motion follows the Motion switch in Settings (`ui.motion`, per device, on), **not** the system's "reduce motion": the owner's PC has Windows animations off but wants motion here.
 - `render()` replaces the whole page, so movement is played afterwards (`snapshot`/`glide`). Cards only slide in from `go()` (`enter`), never on a sync or timed redraw.
@@ -33,6 +36,11 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Always put user text through `esc()` in templates. Links go through `safeUrl()`.
 - Money is stored as whole øre. Dates are local `YYYY-MM-DD`, and weeks start Monday.
 - Once online, the dashboard shares its web origin with QuestFit: never clear localStorage and never touch `questfit.*` keys.
+
+## Search or add
+- The round + button, N, / or Ctrl+K opens one box that searches and adds. Keys 1 to 8 open the pages.
+- `readLine(text, today)` reads English and Danish and changes nothing, so it can be tested alone. A number is only money with `kr`, `dkk` or `,-`.
+- The box always says what it will make, and where, before Enter.
 
 ## QuestFit page
 - Read only: only `GET` on `saves` (and `qf_profiles` as a fallback), always filtered to the signed-in user.

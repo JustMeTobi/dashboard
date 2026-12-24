@@ -356,6 +356,29 @@ dialog h2{font:800 24px/1.15 var(--display);letter-spacing:-.022em}
 .dlg>.tog{grid-column:auto}
 dialog a:not(.btn){color:var(--accent)}
 
+/* ---------- Spotify ---------- */
+.art{width:44px;height:44px;border-radius:4px;object-fit:contain;flex:none;display:grid;place-items:center;background:rgba(6,12,19,.42);color:var(--ink-3)}
+.art.big{width:132px;height:132px;border-radius:8px}
+.sp-now{display:flex;gap:16px;align-items:center;min-width:0}
+.sp-main{min-width:0;flex:1}
+.sp-title{font:800 22px/1.2 var(--display);letter-spacing:-.02em;overflow-wrap:anywhere}
+.sp-title a,.sp-row b a{color:inherit;text-decoration:none}
+.sp-title a:hover,.sp-row b a:hover{text-decoration:underline}
+input[type=range]{min-height:28px;padding:0;background:none;border:0;accent-color:var(--accent);cursor:pointer}
+input[type=range]:disabled{cursor:default;opacity:.5}
+.sp-seek{margin-top:12px}
+.sp-times{justify-content:space-between;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sp-ctl{display:flex;justify-content:center;align-items:center;gap:10px;margin:6px 0 10px}
+.sp-ctl .ib{width:40px;height:40px}
+.sp-ctl .ib[aria-pressed=true]{color:var(--accent);background:rgba(142,227,200,.14)}
+.sp-ctl .ib:disabled{opacity:.35;cursor:default}
+.sp-play{width:54px;height:54px;border-radius:50%;padding:0}
+.sp-play svg.i{width:22px;height:22px}
+.sp-vol{display:flex;align-items:center;gap:10px;color:var(--ink-2)}
+.sp-dev{width:100%;text-align:left}
+.sp-dev[aria-pressed=true]{background:rgba(142,227,200,.1)}
+.sp-dev:disabled{opacity:.5;cursor:default}
+
 /* ---------- QuestFit ---------- */
 .qf-bar{margin-top:12px;font-size:14px}
 .qf-bar .row{justify-content:space-between}
@@ -407,6 +430,8 @@ p.row{flex-wrap:wrap}
   input,select,textarea{font-size:16px}
   .ib{width:38px;height:38px}
   .stats3 .big{font-size:32px}
+  .sp-now{flex-direction:column;text-align:center}
+  .art.big{width:min(240px,64vw);height:min(240px,64vw)}
 }
 @media (hover:none){
   .li .tools,.fli .tools{opacity:1}
@@ -454,6 +479,10 @@ const P = {
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   gear: '<path d="M4 7h9M17.500 7H20M4 17h2.500M11 17h9"/><circle cx="15.200" cy="7" r="2.300"/><circle cx="8.700" cy="17" r="2.300"/>',
   layout: '<rect x="3.500" y="4" width="10" height="9" rx="2.200"/><rect x="16" y="4" width="4.500" height="9" rx="1.800"/><rect x="3.500" y="15.500" width="17" height="4.500" rx="1.800"/>',
+  skipnext: '<path d="M6 5l10 7-10 7zM18.500 5v14"/>', skipprev: '<path d="M18 5L8 12l10 7zM5.500 5v14"/>',
+  shuffle: '<path d="M3.500 7h3c5 0 6 10 11 10h3M3.500 17h3c2 0 3.200-1.500 4.200-3.200M13.500 10c1-1.700 2.200-3 4-3h3M18 4.500L20.500 7 18 9.500M18 14.500l2.500 2.500-2.500 2.500"/>',
+  repeat: '<path d="M17 3.500L20 6.500l-3 3M4 11.500v-1a4 4 0 0 1 4-4h12M7 20.500l-3-3 3-3M20 12.500v1a4 4 0 0 1-4 4H4"/>',
+  volume: '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   edit: '<path d="M4 20l1-4.500L16 4.500a2.100 2.100 0 0 1 3 0l.5.5a2.100 2.100 0 0 1 0 3L8.500 19z"/>',
   trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 11.500a1.500 1.500 0 0 0 1.500 1.500h6.400a1.500 1.500 0 0 0 1.500-1.500L17.500 7"/>',
@@ -1325,11 +1354,211 @@ function spClientForm() {
     onSave: v => { const bad = v.client && spCheckClient(v.client); if (bad) return bad; commit(() => setSetting('spotify', { client: v.client })); } });
 }
 function spCards() {
+  if (!/^https?:$/.test(location.protocol)) return [card('sp', 'Not connected', 'full', () => '<div class="connect"><h2>Your music, from the dashboard</h2><p class="muted">Spotify\'s login needs a web address. Open the online dashboard to connect it.</p></div>')];
   if (!spClient()) return [card('sp', 'Not set up yet', 'full', spSetupCard)];
   if (!spOn()) return [card('sp', 'Not connected', 'full', spConnectCard)];
   return spPlayerCards();
 }
-const spPlayerCards = () => [card('sp', 'Connected', 'full', () => empty('Connected'))];
+
+/* What the page knows right now. Nothing of it is saved. */
+let SPD, spFor = '';
+const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
+spReset();
+const spTime = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${pad(t % 60)}`; };
+const spLink = (x, label) => { const u = x?.external_urls?.spotify && safeUrl(x.external_urls.spotify); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label; };
+const spArt = (images, cls = '') => { const l = images || [], u = (cls ? l[0] : l[l.length - 1])?.url; return u && safeUrl(u) ? `<img class="art ${cls}" src="${esc(u)}" alt="">` : `<span class="art ${cls}">${ic('spotify')}</span>`; };
+const spBy = x => x.type === 'episode' ? x.show?.name || 'Podcast' : (x.artists || []).map(a => a.name).join(', ');
+const spProgress = () => { const s = SPD.state; return !s?.item ? 0 : clamp((s.progress_ms || 0) + (s.is_playing ? Date.now() - SPD.at : 0), 0, s.item.duration_ms || 0); };
+const spActive = () => SPD.state?.device || SPD.devices?.find(d => d.is_active) || null;
+const spBtn = (act, icon, label, x = '') => `<button class="ib" data-act="${act}" data-k="${act}" title="${label}" aria-label="${label}" ${x}>${ic(icon)}</button>`;
+
+function spNowHtml() {
+  const s = SPD.state, err = SPD.error ? `<p class="err" role="alert">${esc(SPD.error)}</p>` : '';
+  if (s === undefined) return err || empty('Asking Spotify…');
+  if (!s?.item) return err + empty(s?.currently_playing_type === 'ad' ? 'An ad is playing.' : 'Nothing is playing. Start something from a playlist or the search, or open Spotify on one of your devices.');
+  const it = s.item, d = s.device, no = s.actions?.disallows || {}, images = it.album?.images || it.images;
+  const vol = d && d.supports_volume !== false && !d.is_restricted && d.volume_percent != null;
+  return `${err}<div class="sp-now">${spArt(images, 'big')}<div class="sp-main">
+    <p class="sp-title">${spLink(it, esc(it.name))}</p><p class="muted">${esc(spBy(it))}</p>
+    <p class="muted small">On ${esc(d?.name || 'your device')} · from Spotify</p></div></div>
+    <input type="range" class="sp-seek" id="sp-seek" data-k="seek" min="0" max="${it.duration_ms || 0}" step="1000" value="0" aria-label="Position in the song" ${no.seeking || d?.is_restricted ? 'disabled' : ''}>
+    <div class="row sp-times"><span id="sp-pos">0:00</span><span>${spTime(it.duration_ms || 0)}</span></div>
+    <div class="sp-ctl">${spBtn('sp-shuffle', 'shuffle', 'Shuffle', `aria-pressed="${!!s.shuffle_state}" ${no.toggling_shuffle ? 'disabled' : ''}`)}
+      ${spBtn('sp-prev', 'skipprev', 'Previous', no.skipping_prev ? 'disabled' : '')}
+      <button class="btn pri sp-play" data-act="sp-toggle" data-k="sp-toggle" aria-label="${s.is_playing ? 'Pause' : 'Play'}">${ic(s.is_playing ? 'pause' : 'play')}</button>
+      ${spBtn('sp-next', 'skipnext', 'Next', no.skipping_next ? 'disabled' : '')}
+      ${spBtn('sp-repeat', 'repeat', { off: 'Repeat is off', context: 'Repeating the list', track: 'Repeating this song' }[s.repeat_state] || 'Repeat', `aria-pressed="${s.repeat_state !== 'off'}"`)}${s.repeat_state === 'track' ? '<small class="muted">1</small>' : ''}</div>
+    ${vol ? `<label class="sp-vol">${ic('volume')}<span class="sr">Volume</span><input type="range" id="sp-vol" data-k="vol" min="0" max="100" value="${d.volume_percent}"></label>` : `<p class="muted small">The volume of ${esc(d?.name || 'this device')} can only be changed on the device itself.</p>`}`;
+}
+function spDevHtml() {
+  if (!SPD.devices && SPD.error) return empty('Your devices could not be fetched yet.');
+  const l = SPD.devices, here = spHereId;
+  const own = matchMedia('(pointer: coarse)').matches || here ? '' : `<button class="btn sm" data-act="sp-here" data-k="sp-here" ${spSdkBusy ? 'disabled' : ''}>${ic('play')}${spSdkBusy ? 'Starting…' : 'Play in this window'}</button>`;
+  return (!l ? empty('Looking for your devices…') : l.length ? `<div class="list">${l.map((d, i) => `<button class="li sp-dev" data-act="sp-device" data-k="dev${i}" data-i="${i}" ${d.is_restricted || !d.id ? 'disabled' : ''} aria-pressed="${!!d.is_active}"><span class="main"><b>${esc(d.id === here ? 'This window' : d.name)}</b><small>${esc(d.type)}${d.is_restricted ? ', cannot be controlled from here' : ''}</small></span>${d.is_active ? '<span class="tag go">Active</span>' : ''}</button>`).join('')}</div>` : empty('No device is open. Open Spotify on your phone or PC and it shows up here.'))
+    + (own ? `<div class="row" style="margin-top:12px">${own}</div><p class="muted small" style="margin-top:6px">Plays the music in this browser tab, with Spotify's own player.</p>` : '');
+}
+function spListHtml() {
+  const l = SPD.lists;
+  if (!l) return SPD.listsFailed ? empty('Your playlists could not be fetched.') + '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="sp-more-lists" data-k="more-lists">Try again</button></div>' : empty('Getting your playlists…');
+  if (!l.length) return empty('No playlists yet.');
+  return `<div class="list scroll">${l.map((p, i) => spRow(p, `data-list="${i}"`, plural(p.items?.total ?? p.tracks?.total ?? 0, 'song'), 'pl' + i)).join('')}</div>${SPD.more ? '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="sp-more-lists" data-k="more-lists">Show more</button></div>' : ''}`;
+}
+const spRow = (x, attr, sub, key) => `<div class="li sp-row">${spArt(x.album?.images || x.images)}<span class="main"><b>${spLink(x, esc(x.name))}</b><small>${esc(sub)}</small></span><button class="ib" data-act="sp-play" data-k="${key}" ${attr} title="Play" aria-label="Play ${esc(x.name)}">${ic('play')}</button></div>`;
+function spResultHtml() {
+  const r = SPD.results; if (!r) return '<p class="muted small">Find songs, albums, artists and playlists, and start them from here.</p>';
+  if (!r.length) return empty('Nothing found.');
+  const sub = x => x.type === 'track' ? spBy(x) : x.type === 'album' ? spBy(x) : x.type === 'playlist' ? 'By ' + (x.owner?.display_name || 'someone') : 'Artist';
+  return `<div class="list scroll">${r.map((x, i) => spRow(x, `data-result="${i}"`, sub(x), 'r' + i)).join('')}</div>${SPD.next ? '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="sp-more" data-k="more">More results</button></div>' : ''}`;
+}
+const SP_TYPES = { track: 'Songs', album: 'Albums', artist: 'Artists', playlist: 'Playlists' };
+function spPlayerCards() {
+  return [
+    card('sp-now', 'Now playing', 's7', () => `<div id="sp-now">${spNowHtml()}</div>`, () => `<button class="ib" data-act="sp-menu" title="Spotify settings" aria-label="Spotify settings">${ic('gear')}</button>`),
+    card('sp-dev', 'Play on', 's5', () => `<div id="sp-dev">${spDevHtml()}</div>`),
+    card('sp-lists', 'Your playlists', 's5', () => `<div id="sp-lists">${spListHtml()}</div>`),
+    card('sp-search', 'Search', 's7', () => `<form class="quick" data-form="sp-search"><input id="sp-q" data-keep type="search" placeholder="Search Spotify" aria-label="Search Spotify" maxlength="200" autocomplete="off"><button class="btn pri">Search</button></form>
+      <div class="seg" style="margin-bottom:10px;flex-wrap:wrap">${Object.entries(SP_TYPES).map(([k, n]) => `<button data-act="sp-type" data-v="${k}" aria-pressed="${SPD.type === k}">${n}</button>`).join('')}</div><div id="sp-results">${spResultHtml()}</div>`)];
+}
+
+/* change only the part that differs, so a focused button stays focused */
+function spPaint() {
+  for (const [id, make] of [['sp-now', spNowHtml], ['sp-dev', spDevHtml], ['sp-lists', spListHtml], ['sp-results', spResultHtml]]) {
+    const el = document.getElementById(id); if (!el) continue;
+    const html = make(); if (el._h === html || (id === 'sp-now' && SPD.drag)) continue;
+    const a = el.contains(document.activeElement) ? document.activeElement.dataset.k : '', top = $('.scroll', el)?.scrollTop;
+    el.innerHTML = html; el._h = html;
+    if (top) { const x = $('.scroll', el); if (x) x.scrollTop = top; }
+    if (a) $(`[data-k="${a}"]`, el)?.focus({ preventScroll: true });
+  }
+  spBar();
+}
+function spBar() {
+  const bar = document.getElementById('sp-seek'); if (!bar || SPD.drag === 'sp-seek') return;
+  const v = spProgress(); bar.value = v; $('#sp-pos').textContent = spTime(v);
+}
+
+/* "watch": trouble from the background refresh stays on the card until it works again. Trouble after a press is told once. */
+async function spGuard(fn, watch) {
+  try { await fn(); if (watch && SPD.error) { SPD.error = ''; spPaint(); } return true; }
+  catch (e) {
+    if (e.code === 'reconnect') render();
+    else if (watch) { SPD.error = spProblem(e); spPaint(); }
+    else toast(spProblem(e));
+    return false;
+  }
+}
+async function spRefresh() {
+  if (!spOn() || SPD.busy) return;
+  SPD.busy = true; SPD.asked = Date.now(); const seq = SPD.seq, data = SPD;
+  await spGuard(async () => {
+    const s = await spApi('/me/player', { query: { additional_types: 'track,episode' } });
+    if (data !== SPD || seq !== SPD.seq) return;   // something was pressed meanwhile: this answer is already old
+    SPD.state = s; SPD.at = Date.now();
+    if (!SPD.devices || Date.now() - SPD.devAt > 20000 || (s?.device && !SPD.devices.some(d => d.id === s.device.id && d.is_active))) await spDevices();
+    spPaint();
+  }, true);
+  data.busy = false;
+}
+async function spDevices() { const data = SPD, r = await spApi('/me/player/devices'); if (data === SPD) { SPD.devices = r?.devices || []; SPD.devAt = Date.now(); } }
+async function spLists() {
+  const data = SPD, r = await spApi('/me/playlists', { query: { limit: 50, offset: data.lists?.length || 0 } }); if (data !== SPD) return;
+  SPD.lists = [...(SPD.lists || []), ...(r?.items || []).filter(Boolean)]; SPD.more = !!r?.next; SPD.listsFailed = false; spPaint();
+}
+async function spSearch(more) {
+  const q = SPD.q, type = SPD.type, data = SPD; if (!q) return;
+  await spGuard(async () => {
+    const r = (await spApi('/search', { query: { q, type, limit: 10, offset: more ? SPD.next : 0 } }))?.[type + 's'];
+    if (data !== SPD || q !== SPD.q || type !== SPD.type) return;   // you searched for something else meanwhile
+    SPD.results = [...(more ? SPD.results : []), ...(r?.items || []).filter(Boolean)];
+    SPD.next = r?.next ? (more ? SPD.next : 0) + 10 : 0; spPaint();
+  });
+}
+/* after the page is drawn: fetch what is missing */
+function spAfter() {
+  if (!spOn()) return;
+  const who = sp.user + '|' + sp.at; if (who !== spFor) { spFor = who; spReset(); }
+  spBar(); spRefresh();
+  if (!SPD.lists && !SPD.listsAsked) { SPD.listsAsked = true; const data = SPD; spGuard(spLists).then(ok => { if (!ok && data === SPD) { data.listsAsked = false; data.listsFailed = true; spPaint(); } }); }
+}
+
+/* a command: do it, then ask again, since Spotify needs a moment to catch up */
+async function spDo(method, path, query = {}, body) {
+  SPD.seq++;
+  const run = id => spApi(path, { method, query: id ? { ...query, device_id: id } : query, body });
+  await spGuard(async () => {
+    try { await run(); }
+    catch (e) {
+      if (e.code !== 'device') throw e;
+      await spDevices(); const free = SPD.devices.filter(d => d.id && !d.is_restricted), one = free.find(d => d.id === spHereId) || (free.length === 1 ? free[0] : null);
+      if (!one) { spPaint(); throw spErr('device', free.length ? 'Pick a device under "Play on" first.' : e.message); }
+      await run(one.id);
+    }
+  });
+  SPD.seq++; setTimeout(spRefresh, 700); setTimeout(spRefresh, 2200);
+}
+const spOptimist = change => { if (SPD.state) { SPD.state = { ...SPD.state, progress_ms: spProgress(), ...change }; SPD.at = Date.now(); spPaint(); } };
+
+/* ---------- playing in this window: Spotify's own player, loaded only when you ask ---------- */
+let spPlayer = null, spHereId = '', spSdkBusy = false, spSdk = null;
+function spLoadSdk() {
+  return spSdk ||= new Promise((res, rej) => {
+    window.onSpotifyWebPlaybackSDKReady = res;
+    const x = document.createElement('script'); x.src = 'https://sdk.scdn.co/spotify-player.js';
+    x.onerror = () => { spSdk = null; x.remove(); rej(new Error('Spotify\'s player could not be loaded. Check your connection.')); };
+    document.head.append(x);
+  });
+}
+function spStopHere() { spPlayer?.disconnect(); spPlayer = null; spHereId = ''; spSdkBusy = false; }
+async function spHere() {
+  if (spPlayer) return;
+  spSdkBusy = true; spPaint();
+  const fail = m => { spStopHere(); SPD.error = m; spPaint(); };
+  try {
+    await spLoadSdk();
+    const p = spPlayer = new window.Spotify.Player({ name: 'Dashboard', volume: .6, getOAuthToken: cb => spToken().then(cb, () => fail('Spotify did not accept the login. Connect again.')) });
+    p.addListener('ready', async ({ device_id }) => {
+      if (p !== spPlayer) return;
+      spHereId = device_id; spSdkBusy = false; spPaint();
+      const move = () => spApi('/me/player', { method: 'PUT', body: { device_ids: [device_id], play: !!SPD.state?.is_playing } });   // a new device can take a moment to show up at Spotify
+      await spGuard(async () => { try { await move(); } catch { await new Promise(r => setTimeout(r, 1500)); await move(); } await spDevices(); });
+      spPaint(); setTimeout(spRefresh, 800);
+    });
+    p.addListener('not_ready', () => { spHereId = ''; spPaint(); });
+    p.addListener('player_state_changed', () => setTimeout(spRefresh, 300));
+    p.addListener('initialization_error', () => fail('This browser cannot play Spotify itself. Pick another device instead.'));
+    p.addListener('authentication_error', () => fail('Spotify did not accept the login for playing here. Disconnect under the gear and connect again.'));
+    p.addListener('account_error', () => fail('Playing here needs Spotify Premium.'));
+    p.addListener('playback_error', () => toast('Spotify could not play that one.'));
+    p.addListener('autoplay_failed', () => toast('Press play to start the music.'));
+    p.activateElement?.();
+    if (!await p.connect()) fail('Spotify\'s player could not connect.');
+  } catch (e) { fail(e.message); }
+}
+
+/* the progress bar moves by itself; Spotify is only asked every few seconds, and only while the page is open */
+setInterval(() => {
+  if (!spOn()) { if (spPlayer) spStopHere(); return; }
+  if (page !== 'spotify' || document.hidden || !document.getElementById('sp-now')) return;
+  spBar();
+  const s = SPD.state, wait = s?.is_playing ? 5000 : 12000, over = s?.is_playing && s.item && spProgress() >= s.item.duration_ms;
+  if (Date.now() - SPD.asked > (over ? 1500 : wait)) spRefresh();
+}, 500);
+document.addEventListener('input', e => { if (e.target.id === 'sp-seek' || e.target.id === 'sp-vol') { SPD.drag = e.target.id; if (e.target.id === 'sp-seek') $('#sp-pos').textContent = spTime(+e.target.value); } });
+document.addEventListener('change', e => {
+  const id = e.target.id, v = Math.round(+e.target.value); if (id !== 'sp-seek' && id !== 'sp-vol') return;
+  SPD.drag = '';
+  if (id === 'sp-seek') { spOptimist({ progress_ms: v }); spDo('PUT', '/me/player/seek', { position_ms: v }); }
+  else { spOptimist({ device: { ...SPD.state.device, volume_percent: v } }); spDo('PUT', '/me/player/volume', { volume_percent: v }); }
+});
+function spMenu() {
+  const d = dialog(`<div class="dlg"><h2>Spotify</h2><p class="muted">Connected on this device. Spotify asks you to log in again every 6 months.</p><p class="muted small">To take away the app's access everywhere, remove it under <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Apps in your Spotify account</a>.</p><div class="dlg-f"><button class="btn danger" data-x="off">Disconnect</button><button class="btn" data-x="id">Change Client ID</button><button class="btn pri" data-x="ok">Close</button></div></div>`);
+  d.addEventListener('click', e => { const x = e.target.closest('button')?.dataset.x; if (!x) return; d.close(); if (x === 'off') { spStopHere(); spDisconnect(); } if (x === 'id') spClientForm(); });
+}
+function spPlay(el) {
+  const d = el.dataset, x = d.list != null ? SPD.lists[+d.list] : SPD.results[+d.result]; if (!x) return;
+  const body = x.type === 'track' ? { uris: SPD.results.slice(+d.result).filter(t => t.type === 'track').map(t => t.uri) } : { context_uri: x.uri };
+  spPlayer?.activateElement?.(); spDo('PUT', '/me/player/play', {}, body);
+}
 
 /* ---------- pages ---------- */
 const PAGES = {
@@ -1399,7 +1628,7 @@ function render() {
   for (const el of $$('#page [data-keep]')) if (ui.drafts[el.id]) el.value = ui.drafts[el.id];
   $$('.scroll').forEach((x, i) => { if (scr[i]) x.scrollTop = scr[i]; });
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
-  drawTimer(); sig = signature();
+  drawTimer(); sig = signature(); if (page === 'spotify') spAfter();
 }
 function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page; page = p; if (p === 'quest') qfLoad(); if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) scrollTo(0, 0); }
 addEventListener('popstate', () => { page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; render(); if (page === 'quest') qfLoad(); });
@@ -1555,6 +1784,14 @@ const ACT = {
   'show-done': () => { ui.showDone = !ui.showDone; saveUi(); render(); },
   week: el => { const n = +el.dataset.n; weekStart = n ? addDays(weekStart, n) : monday(ymd()); render(); gLoad(); },
   'g-connect': () => gConnect(), 'g-cal': () => gcalDialog(),
+  'sp-toggle': () => { const on = SPD.state?.is_playing; spPlayer?.activateElement?.(); spOptimist({ is_playing: !on }); spDo('PUT', on ? '/me/player/pause' : '/me/player/play'); },
+  'sp-prev': () => spDo('POST', '/me/player/previous'), 'sp-next': () => spDo('POST', '/me/player/next'),
+  'sp-shuffle': () => { const v = !SPD.state.shuffle_state; spOptimist({ shuffle_state: v }); spDo('PUT', '/me/player/shuffle', { state: v }); },
+  'sp-repeat': () => { const v = { off: 'context', context: 'track', track: 'off' }[SPD.state.repeat_state] || 'context'; spOptimist({ repeat_state: v }); spDo('PUT', '/me/player/repeat', { state: v }); },
+  'sp-device': el => { const d = SPD.devices[+el.dataset.i]; if (!d || d.is_active) return; spDo('PUT', '/me/player', {}, { device_ids: [d.id], play: !!SPD.state?.is_playing }).then(() => spGuard(async () => { await spDevices(); spPaint(); })); },
+  'sp-here': () => spHere(), 'sp-play': el => spPlay(el), 'sp-menu': () => spMenu(),
+  'sp-type': el => { SPD.type = el.dataset.v; SPD.results = null; SPD.next = 0; $$('[data-act=sp-type]').forEach(b => b.setAttribute('aria-pressed', b === el)); spPaint(); spSearch(); },
+  'sp-more': () => spSearch(true), 'sp-more-lists': () => spGuard(spLists),
   'sp-connect': () => spConnect().catch(e => toast(spProblem(e))), 'sp-client': () => spClientForm(),
   'sp-copy': () => navigator.clipboard.writeText(gPage()).then(() => toast('Address copied', { ms: 2500 }), () => toast('Could not copy. Mark the address and copy it yourself.')),
   mood: el => { const d = el.dataset.date, old = get('mood-' + d);
@@ -1586,6 +1823,7 @@ document.addEventListener('submit', e => {
   if (f === 'task') { const t = val('q-task'); if (!t) return; clear('q-task'); commit(() => put('task', { title: t, due: '', star: false, done: false, order: nextOrder('task') })); $('#q-task')?.focus(); }
   if (f === 'note') { const t = val('q-note'), fo = $('#q-folder').value; if (!t) return $('#q-note').focus(); clear('q-note'); commit(() => put('note', { text: t, folder: fo, pin: false, created: new Date().toISOString() })); toast('Note saved', { ms: 2500 }); }
   if (f === 'sp-client') { const v = val('sp-client'), bad = spCheckClient(v), er = $('#sp-client-err'); er.textContent = bad; er.hidden = !bad; if (!bad) commit(() => setSetting('spotify', { client: v })); }
+  if (f === 'sp-search') { SPD.q = val('sp-q'); SPD.results = null; SPD.next = 0; spPaint(); spSearch(); }
   if (f === 'tx') { const er = m => { const x = $('#tx-err'); x.textContent = m; x.hidden = false; }, a = parseMoney(val('tx-amount')), d = val('tx-date'), type = ui.drafts['tx-type'] || 'out';
     if (!a || a < 0) { $('#tx-amount').focus(); return er('Write the amount as a number, for example 249,50.'); } if (!isDay(d)) return er('Choose a date.');
     const v = { type, amount: a, desc: val('tx-desc'), cat: val('tx-cat'), date: d, created: new Date().toISOString() }; clear('tx-amount', 'tx-desc', 'tx-cat'); month = d.slice(0, 7); commit(() => put('tx', v)); $('#tx-amount')?.focus(); }
@@ -1617,13 +1855,13 @@ function settings(sorting) {
     <form id="cat-form" style="padding:0"><div class="label">Sorting blocks</div><p class="muted small">A block is sorted by the words in its title. Separate words with commas. Types that count are part of the week's progress and can become overdue.</p>
     ${['job', 'ugc', 'other'].map(k => `<div class="fields" style="align-items:end"><label class="f half"><span>Name</span><input id="c-${k}-n" value="${esc(C[k].name)}" maxlength="24" required></label>${k === 'other' ? '<div class="f half"><span>Everything else</span><div style="min-height:42px"></div></div>' : `<label class="f half"><span>Words</span><input id="c-${k}-w" value="${esc(C[k].words)}" maxlength="200"></label>`}<div class="f tog" style="margin-top:-4px"><span class="small muted" id="c-${k}-l">Counts in progress</span><button type="button" class="switch" role="switch" id="c-${k}-c" aria-checked="${C[k].count}" aria-labelledby="c-${k}-l" data-toggle></button></div></div>`).join('')}
     <div class="dlg-f"><button class="btn pri">Save sorting</button></div></form>
-    <div class="label">Connections</div><div class="row" style="flex-wrap:wrap"><button class="btn" data-x="sync">${ic('cloud')}${session ? 'Sync and sign out' : 'Sign in to sync'}</button><button class="btn" data-x="gcal">${ic('week')}Google Calendar</button></div>
+    <div class="label">Connections</div><div class="row" style="flex-wrap:wrap"><button class="btn" data-x="sync">${ic('cloud')}${session ? 'Sync and sign out' : 'Sign in to sync'}</button><button class="btn" data-x="gcal">${ic('week')}Google Calendar</button><button class="btn" data-x="spot">${ic('spotify')}Spotify</button></div>
     <div class="label">Backup</div><p class="muted small">${session ? 'Your things are saved on this device and synced to your account. A backup file is still a good idea.' : 'Everything is saved in this browser on this device. Clearing the browser\'s data deletes it, so sign in to sync or keep a backup file.'} Last backup: ${ui.lastBackup ? relDay(ui.lastBackup) : 'never'}.</p>
     <div class="row" style="flex-wrap:wrap"><button class="btn" data-x="save">${ic('save')}Download backup</button><button class="btn" data-x="load">${ic('load')}Restore from file</button></div>
     <div class="dlg-f"><button class="btn" data-x="ok">Close</button></div></div>`);
   d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
     if ('toggle' in b.dataset) b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
-    if (b.dataset.x === 'ok') d.close(); if (b.dataset.x === 'sync') { d.close(); syncDialog(); } if (b.dataset.x === 'gcal') { d.close(); gcalDialog(); } if (b.dataset.x === 'save') { backup(); d.close(); } if (b.dataset.x === 'load') { d.close(); $('#file').click(); } });
+    if (b.dataset.x === 'ok') d.close(); if (b.dataset.x === 'sync') { d.close(); syncDialog(); } if (b.dataset.x === 'gcal') { d.close(); gcalDialog(); } if (b.dataset.x === 'spot') { d.close(); go('spotify'); if (spOn()) spMenu(); } if (b.dataset.x === 'save') { backup(); d.close(); } if (b.dataset.x === 'load') { d.close(); $('#file').click(); } });
   $('#cat-form', d).addEventListener('submit', e => { e.preventDefault(); const v = {};
     for (const k of ['job', 'ugc', 'other']) v[k] = { name: $(`#c-${k}-n`, d).value.trim() || CAT_DEF[k].name, words: $(`#c-${k}-w`, d)?.value.trim() ?? '', count: $(`#c-${k}-c`, d).getAttribute('aria-checked') === 'true' };
     commit(() => setSetting('cats', v)); d.close(); toast('Sorting saved', { ms: 2500 }); });

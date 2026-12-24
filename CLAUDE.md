@@ -13,7 +13,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 2. GitHub Pages + Supabase sync (built)
 3. QuestFit, read-only from the `saves` table (built)
 4. Google Calendar, full login through a Supabase function (built)
-5. Spotify
+5. Spotify (built)
 
 ## How it works
 - Every item is one record: `{ id, kind, data, updated_at, deleted_at }`, kept in `localStorage['dash.items']`. Deletes are marked, not removed, so sync can use them.
@@ -39,6 +39,12 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Google's holiday, week number and birthday calendars are only labels (`gInfo`): no tick, never counted, never overdue.
 - Events with other people, from read-only calendars or over several days can only be ticked here. Every change is sent with `sendUpdates=none`.
 - When a new item kind is added to `KINDS`, each device fetches everything once more by itself.
+
+## Spotify
+- Login is PKCE in the page (no server, no client secret). Redirect address is the dashboard's own, same as Google's; a `state` starting with `sp-` marks a Spotify return.
+- The Client ID is a synced setting (`set-spotify`), not in the code. The login is per device in `dash.spotify` and ends after 6 months. Renew only under the `dash-spotify` lock, because a new refresh key replaces the old one.
+- Personal-tier app: Premium needed, at most 6 accounts (added under User Management), search returns 10 at a time.
+- Spotify is only asked while its page is open. Spotify's player script is loaded only when you press "Play in this window" (not on touch devices). A new host must be added to the `Content-Security-Policy`.
 
 ## Sync and hosting
 - Live on GitHub Pages from `main` in `JustMeTobi/dashboard` (public).

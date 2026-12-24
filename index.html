@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0c131c">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://dsjlwhpassdlqxpacdyh.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://sdk.scdn.co; frame-src https://sdk.scdn.co; style-src 'unsafe-inline'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' https://dsjlwhpassdlqxpacdyh.supabase.co https://accounts.spotify.com https://api.spotify.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Dashboard</title>
@@ -312,6 +312,8 @@ th{font-size:12px;color:var(--ink-2);font-weight:600}
 .connect{display:grid;gap:16px;max-width:620px}
 .connect h2{font:800 27px/1.15 var(--display);letter-spacing:-.022em}
 .connect li{display:flex;gap:10px;padding:4px 0}
+.steps{list-style:decimal;padding-left:22px}.connect .steps li{display:list-item;padding:5px 0 5px 4px}
+.copy{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.copy code{padding:6px 10px;border-radius:10px;background:rgba(6,12,19,.42);border:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 .connect li svg.i{color:var(--accent);width:18px;height:18px;margin-top:2px}
 
 /* ---------- overlays ---------- */
@@ -576,7 +578,7 @@ let weekStart = monday(ymd()), month = ymd().slice(0, 7), search = '';
    This device always keeps its own copy, so everything also works offline.
    ============================================================ */
 const SB = { url: 'https://dsjlwhpassdlqxpacdyh.supabase.co', key: 'sb_publishable_YrS3wmYQVaSI9owwg3hDig_PT8sE3iK' };
-const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit', google: 'dash.google', gauth: 'dash.gauth' };
+const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit', google: 'dash.google', gauth: 'dash.gauth', spotify: 'dash.spotify', spauth: 'dash.spauth' };
 const readJson = (k, d = null) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let session = readJson(S.auth), syncState = session ? 'on' : 'off', syncError = '', syncing = false, syncAgain = false, soonT = null;
@@ -1222,8 +1224,114 @@ function qfCards() {
   return [hero, enemy, quests, bossCard];
 }
 
+/* ---------- Spotify login ----------
+   Spotify's login for pages without a server (PKCE): no secret key exists. The client ID is not secret and is
+   kept as a synced setting, so it is not in this file. The login itself stays on this device, in "dash.spotify".
+   Spotify ends every login after 6 months. A new refresh key replaces the old one, so only one tab may renew at a time. */
+const SP_SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative streaming';
+let sp = readJson(S.spotify);
+const spUser = () => session?.user || '';
+const spMine = () => sp && sp.user === spUser() ? sp : null;
+const spOn = () => !!spMine()?.refresh;
+const spClient = () => setting('spotify', { client: '' }).client;
+const spErr = (code, message) => Object.assign(new Error(message), { code });
+const spSave = v => { sp = v; if (v) writeJson(S.spotify, v); else localStorage.removeItem(S.spotify); };
+const spProblem = e => e instanceof TypeError ? 'No connection to Spotify right now.' : e.message || 'Spotify could not do that right now.';
+
+async function spTokenCall(fields) {
+  const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams(fields), cache: 'no-store', referrerPolicy: 'no-referrer' });
+  const d = await r.json().catch(() => ({}));
+  if (r.ok && d.access_token) return d;
+  if (d.error === 'invalid_client') throw spErr('client', 'Spotify does not know this Client ID. Check it in Settings.');
+  if (d.error === 'invalid_grant') throw spErr('reconnect', 'Spotify needs you to connect again.');
+  throw spErr('busy', 'Spotify did not answer properly. Try again in a moment.');
+}
+/* A working pass. "bad" is a pass Spotify just refused. */
+async function spToken(bad) {
+  const run = async () => {
+    sp = readJson(S.spotify); if (!spOn()) throw spErr('reconnect', 'Connect Spotify first.');   // another tab may have renewed it
+    if (sp.access !== bad && sp.expires - Date.now() > 60000) return sp.access;
+    const mine = sp;
+    try {
+      const d = await spTokenCall({ grant_type: 'refresh_token', refresh_token: mine.refresh, client_id: mine.client });
+      if (readJson(S.spotify)?.refresh !== mine.refresh) throw spErr('reconnect', 'Connect Spotify first.');   // disconnected meanwhile
+      spSave({ ...mine, access: d.access_token, refresh: d.refresh_token || mine.refresh, expires: Date.now() + d.expires_in * 1000 });
+    } catch (e) { if (e.code === 'reconnect' && readJson(S.spotify)?.refresh === mine.refresh) spSave({ user: mine.user, lost: true }); throw e; }
+    return sp.access;
+  };
+  return navigator.locks ? navigator.locks.request('dash-spotify', run) : run();
+}
+async function spConnect() {
+  const client = spClient(); if (!client) return go('spotify');
+  if (!/^https?:$/.test(location.protocol)) return toast('Open the online dashboard to connect Spotify.');
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(48))), state = 'sp-' + b64(crypto.getRandomValues(new Uint8Array(24)));
+  writeJson(S.spauth, { state, verifier, client, user: spUser(), at: Date.now() });
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: client, response_type: 'code', redirect_uri: gPage(), scope: SP_SCOPES, state, code_challenge_method: 'S256',
+    code_challenge: b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))) });
+}
+async function spReturn(q) {
+  const a = readJson(S.spauth); localStorage.removeItem(S.spauth);
+  if (!a || a.state !== q.get('state') || a.user !== spUser() || Date.now() - a.at > 15 * 60000) return toast('That Spotify login has expired. Connect again.');
+  if (q.get('error')) return toast(q.get('error') === 'access_denied' ? 'Spotify was not connected.' : 'Spotify stopped the login: ' + short(q.get('error')));
+  try {
+    const d = await spTokenCall({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: gPage(), client_id: a.client, code_verifier: a.verifier });
+    if (a.user !== spUser()) return;
+    spSave({ user: a.user, client: a.client, access: d.access_token, refresh: d.refresh_token, expires: Date.now() + d.expires_in * 1000, at: Date.now() });
+    toast('Spotify is connected on this device', { ms: 4000 }); render();
+  } catch (e) { toast(e.code === 'reconnect' ? 'Spotify did not accept the login. Connect once more.' : spProblem(e), { ms: 12000 }); }
+}
+function spDisconnect() { spSave(null); render(); toast('Spotify is disconnected on this device.'); }
+
+/* one request to Spotify; answers nothing when there is nothing to tell */
+let spWait = 0;
+async function spApi(path, { method = 'GET', query, body } = {}) {
+  if (Date.now() < spWait) throw spErr('wait', 'Spotify asks for a short break. Try again in a moment.');
+  const url = 'https://api.spotify.com/v1' + path + (query ? '?' + new URLSearchParams(query) : '');
+  for (let bad; ;) {
+    const pass = await spToken(bad);
+    const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + pass, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (r.status === 401 && !bad) { bad = pass; continue; }
+    const text = await r.text(); let d = null; try { d = text ? JSON.parse(text) : null; } catch {}   // some answers to commands are not JSON
+    if (r.ok) return d;
+    const why = d?.error?.reason || d?.reason || '', msg = String(d?.error?.message || text || '');
+    if (r.status === 401) { spSave({ user: spUser(), lost: true }); throw spErr('reconnect', 'Spotify needs you to connect again.'); }
+    if (r.status === 429) { spWait = Date.now() + clamp(+r.headers.get('Retry-After') || 30, 1, 600) * 1000; throw spErr('wait', why === 'QUOTA_EXCEEDED' ? 'Spotify\'s limit for this app is used up for now. It works again later.' : 'Spotify asks for a short break. Try again in a moment.'); }
+    if (r.status === 404 && (why === 'NO_ACTIVE_DEVICE' || /device/i.test(msg))) throw spErr('device', 'Nothing is ready to play. Open Spotify on your phone or PC first.');
+    if (r.status === 403) throw spErr('denied', why === 'PREMIUM_REQUIRED' || /premium/i.test(msg) ? 'Spotify only allows this with Premium.' : /registered|allowlist/i.test(msg) ? 'This Spotify account is not allowed in your Spotify app. Add it under User Management.' : 'Spotify does not allow that right now.');
+    throw spErr('busy', 'Spotify could not do that right now.');
+  }
+}
+
+/* ---------- Spotify page ---------- */
+const SP_DASH = 'https://developer.spotify.com/dashboard';
+function spSetupCard() {
+  const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+  return `<div class="connect"><h2>Set up your music once</h2><p class="muted">You need Spotify Premium. It takes about five minutes, and you only do it once for all your devices.</p>
+    <ol class="steps"><li>Open ${link(SP_DASH, "Spotify's developer page")}, log in with your own Spotify account and press <b>Create app</b>.</li>
+    <li>Name it <b>My dashboard</b> and write anything as the description.</li>
+    <li>Add this as the redirect URI, including the last slash:<span class="copy"><code>${esc(gPage())}</code><button class="btn sm" data-act="sp-copy">Copy</button></span></li>
+    <li>If it asks which APIs you use, tick <b>Web API</b> and <b>Web Playback SDK</b>. Accept the terms and save.</li>
+    <li>Copy the <b>Client ID</b> and paste it here. You never need the client secret.</li></ol>
+    <form class="quick" data-form="sp-client" style="margin:0"><input id="sp-client" placeholder="Client ID" aria-label="Client ID" maxlength="60" autocomplete="off" spellcheck="false"><button class="btn pri">Save</button></form><p class="err" id="sp-client-err" role="alert" hidden></p></div>`;
+}
+function spConnectCard() {
+  const lost = spMine()?.lost;
+  return `<div class="connect"><h2>${lost ? 'Connect Spotify again' : 'Connect this device'}</h2><p class="muted">${lost ? 'Spotify ended the login on this device. That happens at least every 6 months.' : 'Your Spotify app is ready. Log in once on each device where you want your music here.'}</p>
+    <div class="row" style="flex-wrap:wrap"><button class="btn pri" data-act="sp-connect">${ic('spotify')}Connect Spotify</button><button class="btn" data-act="sp-client">Change Client ID</button></div></div>`;
+}
+const spCheckClient = v => /^[0-9a-f]{32}$/i.test(v) ? '' : 'A Client ID is 32 letters and numbers. Copy it again from your Spotify app.';
+function spClientForm() {
+  form({ title: 'Client ID', info: `<p class="muted small">From your app on <a href="${SP_DASH}" target="_blank" rel="noopener noreferrer">Spotify's developer page</a>. All your devices use it.</p>`, values: { client: spClient() }, fields: [{ k: 'client', label: 'Client ID', len: 60 }],
+    onSave: v => { const bad = v.client && spCheckClient(v.client); if (bad) return bad; commit(() => setSetting('spotify', { client: v.client })); } });
+}
+function spCards() {
+  if (!spClient()) return [card('sp', 'Not set up yet', 'full', spSetupCard)];
+  if (!spOn()) return [card('sp', 'Not connected', 'full', spConnectCard)];
+  return spPlayerCards();
+}
+const spPlayerCards = () => [card('sp', 'Connected', 'full', () => empty('Connected'))];
+
 /* ---------- pages ---------- */
-const connect = (title, list, text, url, btn) => `<div class="connect"><h2>${title}</h2><p class="muted">${text}</p><ul>${list.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul><div><a class="btn" style="color:inherit;text-decoration:none" href="${url}" target="_blank" rel="noopener noreferrer">${btn}</a></div></div>`;
 const PAGES = {
   week: { t: 'This Week', n: 'This Week', cards: () => [
     card('cal', `Week ${weekNo(weekStart)}, ${shortDate(weekStart)} to ${shortDate(addDays(weekStart, 6))}`, 'full', weekCard, weekActions),
@@ -1242,7 +1350,7 @@ const PAGES = {
   notes: { t: 'Quick Notes', n: 'Notes', cards: () => [
     card('quick', 'New note', 'full', quickNote), card('fold', 'Folders', 's3', foldersCard, () => add('folder', 'Folder')),
     card('list', 'Notes', 's9', () => `<div id="note-list">${noteList()}</div>`, () => `<input id="n-search" type="search" placeholder="Search all notes" aria-label="Search all notes" style="width:min(260px,100%)" value="${esc(search)}">`)] },
-  spotify: { t: 'Spotify', n: 'Spotify', cards: () => [card('sp', 'Not connected yet', 'full', () => connect('Your music, from the dashboard', ['See what is playing', 'Play, pause, skip and volume', 'Your playlists, started with one click', 'Search and play'], 'This page connects in phase 5. Spotify\'s login needs a web address, so the dashboard has to be online first.', 'https://open.spotify.com/', 'Open Spotify'))] },
+  spotify: { t: 'Spotify', n: 'Spotify', cards: () => spCards() },
   finance: { t: 'Finance', n: 'Finance', sub: () => `<span class="row" style="gap:4px"><button class="ib" data-act="month" data-n="-1" aria-label="Previous month">${ic('left')}</button><b style="min-width:138px;text-align:center">${mName(month)}</b><button class="ib" data-act="month" data-n="1" aria-label="Next month">${ic('right')}</button>${month !== ymd().slice(0, 7) ? '<button class="btn sm" data-act="month" data-n="0">This month</button>' : ''}</span>`, cards: () => [
     card('in', 'Money in', 's3 keep half', () => tile(kr(sum(monthTx(month), 'in')))), card('out', 'Money out', 's3 keep half', () => tile(kr(sum(monthTx(month), 'out')))),
     card('diff', 'Difference', 's3 keep half', () => { const n = net(monthTx(month)); return tile((n > 0 ? '+' : n < 0 ? '−' : '') + kr(Math.abs(n))); }),
@@ -1447,6 +1555,8 @@ const ACT = {
   'show-done': () => { ui.showDone = !ui.showDone; saveUi(); render(); },
   week: el => { const n = +el.dataset.n; weekStart = n ? addDays(weekStart, n) : monday(ymd()); render(); gLoad(); },
   'g-connect': () => gConnect(), 'g-cal': () => gcalDialog(),
+  'sp-connect': () => spConnect().catch(e => toast(spProblem(e))), 'sp-client': () => spClientForm(),
+  'sp-copy': () => navigator.clipboard.writeText(gPage()).then(() => toast('Address copied', { ms: 2500 }), () => toast('Could not copy. Mark the address and copy it yourself.')),
   mood: el => { const d = el.dataset.date, old = get('mood-' + d);
     form({ title: d === ymd() ? 'How is today?' : 'How was ' + fmt(d, { weekday: 'long' }) + '?', values: old?.data || {}, fields: [{ k: 'mood', label: 'Mood', type: 'pick', opts: MOODS, icon: face }, { k: 'energy', label: 'Energy', type: 'pick', opts: ENERGY, icon: n => energyBars(n).replace('class="bars"', 'class="bars" style="margin:0"') }, { k: 'note', label: 'Note (optional)' }],
       onSave: v => commit(() => put('mood', { ...v, date: d }, 'mood-' + d)), onDelete: old ? () => commit(() => del('mood-' + d), 'Check-in deleted') : null }); },
@@ -1475,6 +1585,7 @@ document.addEventListener('submit', e => {
   const val = id => $('#' + id).value.trim(), clear = (...ids) => { for (const id of ids) { delete ui.drafts[id]; $('#' + id).value = ''; } saveUi(); };
   if (f === 'task') { const t = val('q-task'); if (!t) return; clear('q-task'); commit(() => put('task', { title: t, due: '', star: false, done: false, order: nextOrder('task') })); $('#q-task')?.focus(); }
   if (f === 'note') { const t = val('q-note'), fo = $('#q-folder').value; if (!t) return $('#q-note').focus(); clear('q-note'); commit(() => put('note', { text: t, folder: fo, pin: false, created: new Date().toISOString() })); toast('Note saved', { ms: 2500 }); }
+  if (f === 'sp-client') { const v = val('sp-client'), bad = spCheckClient(v), er = $('#sp-client-err'); er.textContent = bad; er.hidden = !bad; if (!bad) commit(() => setSetting('spotify', { client: v })); }
   if (f === 'tx') { const er = m => { const x = $('#tx-err'); x.textContent = m; x.hidden = false; }, a = parseMoney(val('tx-amount')), d = val('tx-date'), type = ui.drafts['tx-type'] || 'out';
     if (!a || a < 0) { $('#tx-amount').focus(); return er('Write the amount as a number, for example 249,50.'); } if (!isDay(d)) return er('Choose a date.');
     const v = { type, amount: a, desc: val('tx-desc'), cat: val('tx-cat'), date: d, created: new Date().toISOString() }; clear('tx-amount', 'tx-desc', 'tx-cat'); month = d.slice(0, 7); commit(() => put('tx', v)); $('#tx-amount')?.focus(); }
@@ -1655,14 +1766,16 @@ setInterval(() => {   // a new day, or something just became overdue
 addEventListener('storage', e => {   // changed in another tab
   if (e.key === K.items) { items = readItems(); if (!D) render(); }
   if (e.key === S.auth) { session = readJson(S.auth); setSync(session ? 'on' : 'off'); soon(); }
+  if (e.key === S.spotify) { sp = readJson(S.spotify); if (page === 'spotify') redraw(); }
   if (e.key === K.timer) { timer = load(K.timer, { mins: 25, endAt: null, left: null, label: '' }); if (!D && !document.activeElement?.matches?.('input,textarea')) render(); }
 });
 items = readItems();
 const back = new URLSearchParams(location.search);
 if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+const fromSpotify = back.get('state')?.startsWith('sp-'); if (fromSpotify) history.replaceState(null, '', '#spotify');
 page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week';
 render(); tick(); sync();
-if (back.has('state') && (back.has('code') || back.has('error'))) gReturn(back);
+if (back.has('state') && (back.has('code') || back.has('error'))) (fromSpotify ? spReturn : gReturn)(back);
 setInterval(() => { if (!document.hidden) sync(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden || unsent().length) sync(); });
 addEventListener('online', sync);

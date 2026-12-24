@@ -12,7 +12,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 1. Local file, everything manual works (built)
 2. GitHub Pages + Supabase sync (built)
 3. QuestFit, read-only from the `saves` table (built)
-4. Google Calendar, full login through a Supabase function
+4. Google Calendar, full login through a Supabase function (built)
 5. Spotify
 
 ## How it works
@@ -29,6 +29,15 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - `questfit-worker.js` loads QuestFit's `/training-app/js/data.js` and `game.js` in a worker, so numbers match the app. A worker has no localStorage, so nothing can be saved. Never call `ensureToday()`.
 - If QuestFit renames those files or changes those functions, this page falls back to basic numbers. Check it after big QuestFit changes.
 - Only the finished numbers are cached, in `dash.questfit`.
+
+## Google Calendar
+- The Supabase function `dash-google` (`supabase/functions/dash-google/index.ts`) holds the Google login and does every Google call. The page never gets a Google token. It does its own login check, so it is deployed with `verify_jwt: false`.
+- Table `dash_google` has RLS and no policies. Only people with a row can use the function; the owner's row was added by hand.
+- Secrets in Supabase: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. The owner types these in; never ask for them in chat.
+- The Google project is in "Personal" mode: only the owner's Google account, no verification, no 7-day logout. The redirect address must be exactly `https://justmetobi.github.io/dashboard/`.
+- Google blocks are not items. `events()` joins them with the dashboard's own blocks; their ids start with `g:`. Done ticks and types are `gmark` items. A small copy is cached in `dash.google`.
+- Events with other people, from read-only calendars or over several days can only be ticked here. Every change is sent with `sendUpdates=none`.
+- When a new item kind is added to `KINDS`, each device fetches everything once more by itself.
 
 ## Sync and hosting
 - Live on GitHub Pages from `main` in `JustMeTobi/dashboard` (public).

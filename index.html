@@ -348,6 +348,10 @@ dialog h2{font:800 24px/1.15 var(--display);letter-spacing:-.022em}
 .sync.on svg.i{color:var(--accent)}
 .signin{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 20px;margin-bottom:16px}
 
+/* ---------- windows ---------- */
+.dlg>.tog{grid-column:auto}
+dialog a:not(.btn){color:var(--accent)}
+
 /* ---------- QuestFit ---------- */
 .qf-bar{margin-top:12px;font-size:14px}
 .qf-bar .row{justify-content:space-between}
@@ -503,7 +507,7 @@ const moneyInput = o => o == null ? '' : (o / 100).toLocaleString('da-DK', { use
    ============================================================ */
 const VERSION = 1;
 const K = { items: 'dash.items', ui: 'dash.ui', timer: 'dash.timer' };
-const KINDS = ['event', 'task', 'mood', 'project', 'job', 'session', 'folder', 'note', 'tx', 'setting'];
+const KINDS = ['event', 'task', 'mood', 'project', 'job', 'session', 'folder', 'note', 'tx', 'setting', 'gmark'];
 let items = new Map(), track = null, saveBroken = false;
 
 function readItems() {
@@ -570,7 +574,7 @@ let weekStart = monday(ymd()), month = ymd().slice(0, 7), search = '';
    This device always keeps its own copy, so everything also works offline.
    ============================================================ */
 const SB = { url: 'https://dsjlwhpassdlqxpacdyh.supabase.co', key: 'sb_publishable_YrS3wmYQVaSI9owwg3hDig_PT8sE3iK' };
-const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit' };
+const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit', google: 'dash.google', gauth: 'dash.gauth' };
 const readJson = (k, d = null) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let session = readJson(S.auth), syncState = session ? 'on' : 'off', syncError = '', syncing = false, syncAgain = false, soonT = null;
@@ -588,7 +592,7 @@ async function api(path, { method = 'GET', body, headers = {}, signedIn = true }
   const text = await r.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch {}
   if (!r.ok) {
     if (r.status === 401 && signedIn && session) { session.expires = 0; writeJson(S.auth, session); }   // get a new pass next time
-    throw Object.assign(new Error(data?.msg || data?.error_description || data?.message || 'Error ' + r.status), { status: r.status });
+    throw Object.assign(new Error(data?.msg || data?.error_description || data?.message || 'Error ' + r.status), { status: r.status, code: data?.error });
   }
   return data;
 }
@@ -605,7 +609,7 @@ async function token() {
 
 /* get what changed elsewhere; the newest change to an item wins */
 async function pull() {
-  const st = readJson(S.sync, {}), since = st.cursor ? new Date(Date.parse(st.cursor) - 15000).toISOString() : '1970-01-01T00:00:00Z', rows = [];
+  const st = readJson(S.sync, {}), since = st.cursor && st.kinds === KINDS.length ? new Date(Date.parse(st.cursor) - 15000).toISOString() : '1970-01-01T00:00:00Z', rows = [];
   for (let offset = 0; ; offset += 500) {
     const part = await api(`/rest/v1/dash_items?select=id,kind,data,updated_at,deleted_at,server_at&server_at=gt.${encodeURIComponent(since)}&order=server_at.asc,id.asc&limit=500&offset=${offset}`);
     rows.push(...part); if (part.length < 500) break;
@@ -619,7 +623,7 @@ async function pull() {
     items.set(it.id, it); delete dirty[it.id]; changed = true;
   }
   if (changed) { writeJson(S.dirty, dirty); persist(); redraw(); }
-  writeJson(S.sync, { ...readJson(S.sync, {}), cursor: rows.at(-1).server_at });
+  writeJson(S.sync, { ...readJson(S.sync, {}), cursor: rows.at(-1).server_at, kinds: KINDS.length });
 }
 /* send what changed here */
 async function push() {
@@ -645,7 +649,7 @@ async function sync() {
     setSync('on');
   } catch (e) {
     setSync(!session ? 'off' : e instanceof TypeError ? 'offline' : 'error', e.message);
-  } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } if (page === 'quest') qfLoad(); }
+  } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } if (page === 'quest') qfLoad(); gLoad(); }
 }
 function soon() { clearTimeout(soonT); if (session) soonT = setTimeout(sync, 1200); }
 function redraw() { if (typeof D !== 'undefined' && (D || menuEl)) return setTimeout(redraw, 600); render(); }
@@ -721,14 +725,15 @@ function catOf(ev, C = cats()) {
   }
   return best;
 }
-const eventEnd = e => new Date(`${e.date}T${e.end || e.start || '23:59'}:00`);
+const eventEnd = e => new Date(`${e.endDate || e.date}T${e.end || e.start || '23:59'}:00`);
 const isLate = (e, C) => !e.done && C[catOf(e, C)].count && eventEnd(e) < new Date();
 const evSort = (a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || ''));
-const eventsOn = d => all('event').filter(e => e.date === d).sort(evSort);
+const events = () => [...all('event'), ...gEvents()];
+const eventsOn = d => events().filter(e => e.date === d).sort(evSort);
 
 function overdue() {
   const C = cats(), t = ymd(), from = addDays(t, -7), out = [];
-  for (const e of all('event')) if (e.date >= from && isLate(e, C)) out.push({ kind: 'event', id: e.id, text: e.title, when: e.date });
+  for (const e of events()) if (!e.cont && e.date >= from && isLate(e, C)) out.push({ kind: 'event', id: e.id, text: e.title, when: e.date });
   for (const k of all('task')) if (!k.done && isDay(k.due) && k.due < t) out.push({ kind: 'task', id: k.id, text: k.title, when: k.due });
   for (const j of all('job')) if (followDue(j)) out.push({ kind: 'job', id: j.id, text: 'Follow up: ' + j.company, when: j.followup });
   return out.sort((a, b) => a.when.localeCompare(b.when));
@@ -776,10 +781,10 @@ const energyBars = n => `<span class="bars" aria-hidden="true">${[1, 2, 3, 4, 5]
 function weekDays() { return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)); }
 function blockHtml(e, C) {
   const late = isLate(e, C), c = catOf(e, C);
-  return `<article class="block c-${c} ${e.done ? 'done' : ''} ${late ? 'late' : ''}" data-id="${esc(e.id)}" data-drag="event">
+  return `<article class="block c-${c} ${e.done ? 'done' : ''} ${late ? 'late' : ''}" data-id="${esc(e.id)}" ${e.g && !e.edit ? '' : 'data-drag="event"'}>
     ${checkBtn('done-event', e.done, 'Done: ' + e.title)}
-    <button class="block-main" data-act="edit" data-kind="event" data-dragok><span class="t"><i class="dot"></i><span class="sr">${esc(C[c].name)}</span>${esc(e.start || 'Any time')}${e.start && e.end ? '–' + esc(e.end) : ''}${late ? ' · overdue' : ''}</span><b>${esc(e.title)}</b></button>
-    ${tools('event', e.title, true)}</article>`;
+    <button class="block-main" data-act="edit" data-kind="event" data-dragok><span class="t"><i class="dot"></i><span class="sr">${esc(C[c].name)}</span>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}${e.start && e.end ? '–' + esc(e.end) : ''}${late ? ' · overdue' : ''}</span><b>${esc(e.title)}</b></button>
+    ${e.g && !e.edit ? '' : tools('event', e.title, true)}</article>`;
 }
 function weekCard() {
   const C = cats(), t = ymd();
@@ -799,10 +804,10 @@ function weekActions() {
   return `${ms.length ? `<span class="row small muted" title="Average of ${plural(ms.length, 'check-in')}">${face(Math.round(avg('mood')))} Average mood ${avg('mood').toFixed(1)}, energy ${avg('energy').toFixed(1)}</span>` : ''}
     <span class="row" style="gap:4px"><button class="ib" data-act="week" data-n="-7" aria-label="Previous week">${ic('left')}</button>
     <button class="btn sm" data-act="week" data-n="0" ${now ? 'disabled' : ''}>This week</button>
-    <button class="ib" data-act="week" data-n="7" aria-label="Next week">${ic('right')}</button></span>${add('event', 'Block')}`;
+    <button class="ib" data-act="week" data-n="7" aria-label="Next week">${ic('right')}</button></span>${gButton()}${add('event', 'Block')}`;
 }
 function progressCard() {
-  const C = cats(), days = weekDays(), evs = all('event').filter(e => days.includes(e.date));
+  const C = cats(), days = weekDays(), evs = events().filter(e => !e.cont && days.includes(e.date));
   const by = k => evs.filter(e => catOf(e, C) === k), counted = evs.filter(e => C[catOf(e, C)].count);
   const done = counted.filter(e => e.done).length, late = counted.filter(e => isLate(e, C)).length, pct = counted.length ? done / counted.length : 0;
   if (!evs.length) return empty('Nothing planned in this week yet. Add blocks to the calendar, and planned vs done shows up here.');
@@ -825,7 +830,7 @@ function tasksCard() {
 }
 function logCard() {
   const days = weekDays(), inW = d => days.includes(d), out = [];
-  for (const e of all('event')) if (e.done && inW(e.date)) out.push([e.date + (e.start || ''), e.date, 'week', e.title]);
+  for (const e of events()) if (!e.cont && e.done && inW(e.date)) out.push([e.date + (e.start || ''), e.date, 'week', e.title]);
   for (const k of all('task')) if (k.done && inW((k.doneAt || '').slice(0, 10))) out.push([k.doneAt, k.doneAt.slice(0, 10), 'check', k.title]);
   for (const j of all('job')) if (inW(j.applied) && j.status !== 'saved') out.push([j.applied, j.applied, 'jobs', `Applied to ${j.company}`]);
   for (const d of days) { const s = all('session').filter(x => x.date === d); if (s.length) out.push([d + 'z', d, 'focus', `${plural(s.length, 'focus session')}, ${s.reduce((a, x) => a + x.minutes, 0)} min`]); }
@@ -956,6 +961,182 @@ function lineCard() {
     ${[1, 8, 15, 22, days].map(d => `<span class="xl" style="left:${X(d)}%">${d}</span>`).join('')}</div>`;
 }
 
+/* ---------- Google Calendar ----------
+   The login lives in the Supabase function "dash-google"; this page only asks it for blocks.
+   Done ticks and types are the dashboard's own ("gmark" items, synced). Google never sees them.
+   The last blocks are kept on this device, so the week also opens without a connection. */
+const G_SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+let gc = readJson(S.google), gBusy = false, gAgain = false, gAt = 0, gEdits = 0, gError = '';
+const gMine = () => session && gc && gc.user === session.user ? gc : null;
+const gOn = () => !!gMine()?.connected;
+const gcall = (action, body = {}) => api('/functions/v1/dash-google', { method: 'POST', body: { action, ...body } });
+const gChoice = () => setting('gcal', { on: {}, to: null });
+function gKey(id) {   // item ids are at most 100 characters
+  if (id.length <= 90) return 'gd-' + id;
+  let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < id.length; i++) { const c = id.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  return 'gd-' + id.slice(0, 60) + '-' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+/* one Google event becomes one block, or one per day when it lasts several days */
+function gBlocks(e) {
+  const allDay = !!e.start.date, A = allDay ? null : new Date(e.start.dateTime), B = allDay ? null : new Date(e.end.dateTime);
+  const first = allDay ? e.start.date : ymd(A), last = allDay ? addDays(e.end.date, -1) : ymd(B), many = last > first;
+  const base = { id: 'g:' + e.cal + '|' + e.id, g: e.id, cal: e.cal, title: e.title, notes: e.notes, long: e.long, place: e.place, link: e.link, rep: e.rep, guests: e.guests, allDay,
+    start: allDay ? '' : hm(A), end: allDay || +B === +A ? '' : hm(B), endDate: last > first ? last : first, edit: e.edit && !many };
+  if (!allDay || !many) return [{ ...base, date: first }];
+  const out = []; for (let d = first, i = 0; d <= last && i < 70; d = addDays(d, 1), i++) out.push({ ...base, date: d, cont: d !== first });
+  return out;
+}
+function gEvents() {
+  const g = gMine(); if (!g?.connected) return [];
+  const on = gChoice().on || {}, off = new Set((g.calendars || []).filter(c => !(on[c.id] ?? c.on)).map(c => c.id));
+  return Object.values(g.weeks || {}).flat().filter(e => !off.has(e.cal)).map(e => { const m = get(gKey(e.g))?.data; return { ...e, done: !!m?.done, cat: m?.cat || '' }; });
+}
+const gFind = id => gEvents().find(e => e.id === id && !e.cont) || gEvents().find(e => e.id === id);
+const gMark = (e, part) => put('gmark', { cat: '', ...(get(gKey(e.g))?.data || {}), title: e.title, date: e.date, ...part }, gKey(e.g));
+const gSave = () => { const k = Object.keys(gc.weeks || {}).sort(), near = monday(ymd()); writeJson(S.google, { ...gc, weeks: Object.fromEntries(k.filter(w => Math.abs(toDate(w) - toDate(near)) < 30 * 864e5).map(w => [w, gc.weeks[w]])) }); };
+
+async function gLoad(force) {
+  if (!session) return;
+  if (gBusy) { gAgain ||= !!force; return; }
+  const home = monday(addDays(ymd(), -7)), base = [0, 7, 14].map(n => addDays(home, n)), missing = !gMine()?.weeks?.[weekStart];
+  if (!force && Date.now() - gAt < 60000 && !(missing && gOn() && !gError)) return;
+  gBusy = true; gAt = Date.now(); const before = JSON.stringify([gMine(), gError]), edits = gEdits, user = session.user, shown = weekStart;
+  try {
+    const ask = (from, to) => gcall('load', { from: new Date(from + 'T00:00:00').toISOString(), to: new Date(to + 'T00:00:00').toISOString(), choice: gChoice().on || {} });
+    const jobs = [[home, addDays(home, 21)]]; if (!base.includes(shown)) jobs.push([shown, addDays(shown, 7)]);
+    const got = await Promise.all(jobs.map(j => ask(...j)));
+    if (readJson(S.auth)?.user !== user) return;   // signed out while this was loading
+    if (edits !== gEdits) { gAgain = true; return; }   // you changed a block meanwhile: this answer is already old
+    const r = got[0];
+    if (!r.connected) gc = { user, connected: false, ready: r.ready, client: r.client };
+    else {
+      const weeks = { ...(gMine()?.connected ? gc.weeks : {}) }, old = weeks;
+      got.forEach((x, i) => {
+        const keep = Object.values(old).flat().filter(e => x.failed.includes(e.cal) && e.date >= jobs[i][0] && e.date < jobs[i][1]);   // a calendar that failed keeps its last blocks
+        for (let w = jobs[i][0]; w < jobs[i][1]; w = addDays(w, 7)) weeks[w] = [];
+        for (const e of [...x.events.flatMap(gBlocks), ...keep]) if (e.date >= jobs[i][0] && e.date < jobs[i][1]) weeks[monday(e.date)].push(e);
+      });
+      gc = { user, connected: true, ready: true, client: gc?.client || '', calendars: r.calendars, weeks, failed: [...new Set(got.flatMap(x => x.failed))] };
+    }
+    gError = ''; gSave();
+  } catch (e) {
+    if (readJson(S.auth)?.user !== user) return;
+    gFailed(e, user);
+  } finally {
+    gBusy = false;
+    if (JSON.stringify([gMine(), gError]) !== before) redraw();
+    if (gAgain || (!gError && gOn() && !gc.weeks[weekStart])) { gAgain = false; gLoad(true); }
+  }
+}
+function gFailed(e, user = session?.user) {
+  if (e.code === 'reconnect') { gc = { user, connected: false, ready: true, client: '', lost: true }; gError = ''; gAt = 0; gSave(); }
+  else if (e.code === 'owner') { gc = { user, connected: false, ready: false, not: true }; gError = ''; gSave(); }
+  else gError = e instanceof TypeError ? 'offline' : e.message || 'Google Calendar could not be reached';
+}
+const gProblem = e => e instanceof TypeError ? 'No connection. Google blocks can only be changed when you are online.' : e.message || 'Google Calendar could not do that right now.';
+
+/* connecting: to Google's own page and back */
+const gPage = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function gConnect() {
+  if (!session) return signInDialog();
+  if (!/^https?:$/.test(location.protocol)) return toast('Open the online dashboard to connect Google Calendar.');
+  try {
+    const r = await gcall('load', { from: new Date().toISOString(), to: new Date(Date.now() + 864e5).toISOString() });
+    if (r.connected) return gLoad(true);
+    if (!r.ready) return toast('Google is not set up yet. The client ID and secret still have to be added in Supabase.');
+    const verifier = b64(crypto.getRandomValues(new Uint8Array(48))), state = b64(crypto.getRandomValues(new Uint8Array(24)));
+    writeJson(S.gauth, { state, verifier, user: session.user, at: Date.now() });
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: r.client, redirect_uri: gPage(), response_type: 'code', scope: G_SCOPES, access_type: 'offline', prompt: 'consent', state,
+      code_challenge: b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))), code_challenge_method: 'S256' });
+  } catch (e) { toast(gProblem(e)); }
+}
+async function gReturn(q) {
+  const a = readJson(S.gauth); localStorage.removeItem(S.gauth);
+  if (q.get('error')) return toast(q.get('error') === 'access_denied' ? 'Google Calendar was not connected.' : 'Google stopped the login: ' + short(q.get('error')));
+  if (!a || a.state !== q.get('state') || a.user !== session?.user || Date.now() - a.at > 15 * 60000) return toast('That Google login has expired. Connect again.');
+  try { await gcall('connect', { code: q.get('code'), verifier: a.verifier, redirect: gPage() }); toast('Google Calendar is connected', { ms: 4000 }); gAt = 0; await gLoad(true); }
+  catch (e) { toast(gProblem(e), { ms: 12000 }); }
+}
+function gButton() {
+  const g = gMine(); if (!g || g.not) return '';
+  if (!g.connected) return g.ready ? `<button class="btn sm" data-act="g-connect">${ic('week')}${g.lost ? 'Reconnect Google' : 'Connect Google Calendar'}</button>` : '';
+  const bad = gError || g.failed?.length;
+  return `<button class="btn sm sync ${bad ? 'warn' : ''}" data-act="g-cal" title="${esc(gError === 'offline' ? 'Offline: showing the last blocks' : gError || (bad ? 'Some calendars could not be read' : 'Google Calendar'))}">${ic('week')}${bad ? 'Google not updated' : 'Google'}</button>`;
+}
+
+/* changing blocks in Google */
+const gPlace = e => { const w = monday(e.date); if (gc.weeks?.[w]) gc.weeks[w].push(e); };
+const gDrop = id => { for (const w in gc.weeks) gc.weeks[w] = gc.weeks[w].filter(e => e.id !== id); };
+function gTook(ev) { gEdits++; const l = gBlocks(ev); gDrop(l[0].id); l.forEach(gPlace); gSave(); return l[0]; }
+function gWhen(v) {
+  if (!v.start) return { allDay: true, from: v.date, to: addDays(v.date, 1) };
+  let end = v.date + 'T' + v.end;
+  if (!v.end) { const d = new Date(`${v.date}T${v.start}:00`); d.setHours(d.getHours() + 1); end = ymd(d) + 'T' + hm(d); }   // Google needs an end: one hour
+  return { from: v.date + 'T' + v.start, to: end, zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+}
+const gFail = e => { if (e.code === 'reconnect' || e.code === 'owner') { gFailed(e); render(); } if (e.code === 'gone') gLoad(true); return gProblem(e); };
+async function gCreate(v, cal) {
+  try { const e = gTook((await gcall('save', { cal, title: v.title, notes: v.notes || '', when: gWhen(v) })).event);
+    commit(() => { if (v.done || v.cat) gMark(e, { done: v.done, cat: v.cat }); setSetting('gcal', { to: cal }); }); }
+  catch (x) { return gFail(x); }
+}
+function gEdit(id) {
+  const e = gFind(id); if (!e) return;
+  const name = gMine().calendars?.find(c => c.id === e.cal)?.name || 'Google Calendar', time = e.allDay ? 'All day' : e.start + (e.end ? '–' + e.end : '');
+  const day = fmt(e.date, { weekday: 'long', day: 'numeric', month: 'long' }) + (e.endDate > e.date ? ' to ' + fmt(e.endDate, { weekday: 'long', day: 'numeric', month: 'long' }) : ''), url = e.link && safeUrl(e.link);
+  const plain = t => new DOMParser().parseFromString(String(t).replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent.trim();
+  const why = e.edit ? (e.rep ? 'This block repeats. Changes here only affect this one.' : '') : e.guests ? 'Other people are part of this one, so change it in Google Calendar.' : 'This one can only be changed in Google Calendar.';
+  const info = `<p class="muted small">${e.edit ? '' : `<b style="color:var(--ink)">${esc(day)}</b>, ${esc(time)}<br>`}${e.place ? esc(e.place) + '<br>' : ''}Calendar: ${esc(name)}${why ? '<br>' + why : ''}${url ? `<br><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in Google Calendar</a>` : ''}</p>${!e.edit && e.notes ? `<p class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto">${esc(plain(e.notes))}</p>` : ''}`;
+  const fields = FORM.event.fields().filter(f => e.edit ? f.k !== 'notes' || !e.long : ['cat', 'done'].includes(f.k));
+  form({ title: e.edit ? 'Edit block' : e.title, info, fields, values: e, onDelete: e.edit ? () => gDelete(id) : null, onSave: v => {
+    const mark = () => { if (v.done !== e.done || v.cat !== e.cat) commit(() => gMark({ ...e, ...(e.edit ? { title: v.title, date: v.date } : {}) }, { done: v.done, cat: v.cat })); else render(); };
+    if (!e.edit) return mark();
+    const bad = FORM.event.check(v); if (bad) return bad;
+    const send = {}; if (v.title !== e.title) send.title = v.title; if (v.notes != null && v.notes !== e.notes.trim()) send.notes = v.notes;
+    if (v.date !== e.date || v.start !== e.start || v.end !== e.end) send.when = gWhen(v);
+    if (!Object.keys(send).length) return mark();
+    return gcall('save', { cal: e.cal, id: e.g, ...send }).then(r => { gTook(r.event); mark(); if (send.when && !weekDays().includes(v.date)) { weekStart = monday(v.date); render(); gLoad(); } }, gFail);
+  } });
+}
+async function gMove(id, to, back) {
+  const e = gFind(id); if (!e || !e.edit || e.date === to) return render();
+  const was = structuredClone(gc.weeks), n = Math.round((toDate(to) - toDate(e.date)) / 864e5), shift = d => addDays(d, n); gEdits++;
+  gDrop(id); gPlace({ ...e, date: to, endDate: shift(e.endDate) }); render();   // show it at once, and put it back if Google says no
+  try { gTook((await gcall('save', { cal: e.cal, id: e.g, when: gWhen({ ...e, date: to }) })).event); redraw(); if (!back) toast(`Moved to ${fmt(to, { weekday: 'long' })}`, { undo: () => gMove(id, e.date, true) }); }
+  catch (x) { gEdits++; if (gOn()) gc.weeks = was; const m = gFail(x); redraw(); toast(m); }
+}
+function gDelete(id) {
+  const e = gFind(id); if (!e || !e.edit) return;
+  const d = dialog(`<div class="dlg"><h2>Delete "${esc(short(e.title))}"?</h2><p>It is deleted from Google Calendar, so it is gone on all your devices.${e.rep ? ' Only this one is deleted, the repeats stay.' : ''}</p><p class="err" role="alert" hidden></p><div class="dlg-f"><button class="btn" data-x="no">Cancel</button><button class="btn danger" data-x="yes">${ic('trash')}Delete</button></div></div>`);
+  d.addEventListener('click', async ev => { const b = ev.target.closest('button'); if (!b) return; if (b.dataset.x === 'no') return d.close(); if (b.dataset.x !== 'yes') return;
+    b.disabled = true;
+    try { await gcall('remove', { cal: e.cal, id: e.g }); }
+    catch (x) { if (x.code !== 'gone') { b.disabled = false; const p = $('.err', d); p.textContent = gFail(x); p.hidden = false; return; } }
+    gEdits++; gDrop(id); gSave(); d.close(); commit(() => del(gKey(e.g))); toast(`Deleted "${short(e.title)}"`, { ms: 3000 }); });
+}
+function gcalDialog() {
+  const g = gMine();
+  if (!g?.connected) {
+    const text = !session ? 'Sign in to sync first. Then you can connect Google Calendar.' : g?.not ? 'Google Calendar is only set up for the owner of this dashboard.' : g?.ready ? 'You connect once, and it works on all your devices. The dashboard can then show, add, move and delete blocks.' : gError ? gProblem({ message: gError === 'offline' ? 'No connection right now.' : gError }) : 'Not set up yet. The Google client ID and secret still have to be added in Supabase.';
+    const d = dialog(`<div class="dlg"><h2>Google Calendar</h2><p class="muted">${esc(text)}</p><div class="dlg-f"><button class="btn" data-x="ok">Close</button>${!session || g?.ready ? `<button class="btn pri" data-x="go">${session ? 'Connect' : 'Sign in'}</button>` : ''}</div></div>`);
+    return d.addEventListener('click', e => { const x = e.target.closest('button')?.dataset.x; if (x) d.close(); if (x === 'go') gConnect(); });
+  }
+  const on = gChoice().on || {}, cals = g.calendars || [];
+  const d = dialog(`<div class="dlg"><h2>Google Calendar</h2>${gError ? `<p class="err">${esc(gError === 'offline' ? 'No connection. Showing the last blocks.' : gError)}</p>` : ''}<p class="muted">Choose which calendars show in your week. This does not change anything in Google.</p>
+    ${cals.map((c, i) => `<div class="f tog"><span id="gc-${i}">${esc(c.name)}${c.write ? '' : ' <small class="muted">(read only)</small>'}${g.failed?.includes(c.id) ? ' <small style="color:var(--warn)">could not be read</small>' : ''}</span><button type="button" class="switch" role="switch" data-cal="${i}" aria-checked="${!!(on[c.id] ?? c.on)}" aria-labelledby="gc-${i}"></button></div>`).join('')}
+    <div class="dlg-f"><button class="btn danger" data-x="off">Disconnect</button><button class="btn" data-x="now">Refresh</button><button class="btn pri" data-x="ok">Close</button></div></div>`);
+  let changed = false;
+  d.addEventListener('close', () => { if (changed) gLoad(true); });
+  d.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cal) { const v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', v); changed = true; commit(() => setSetting('gcal', { on: { ...(gChoice().on || {}), [cals[b.dataset.cal].id]: v } })); }
+    if (b.dataset.x === 'ok') d.close();
+    if (b.dataset.x === 'now') { changed = false; d.close(); await gLoad(true); toast(gError ? gProblem({ message: gError === 'offline' ? 'No connection right now.' : gError }) : 'Google Calendar is up to date', { ms: 3000 }); }
+    if (b.dataset.x === 'off') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really disconnect?'; return; }
+      try { await gcall('disconnect'); gEdits++; gc = { user: session.user, connected: false, ready: true, client: '' }; gSave(); changed = false; d.close(); render(); toast('Google Calendar is disconnected. Nothing was changed in Google.'); gAt = 0; } catch (x) { d.close(); toast(gProblem(x)); } }
+  });
+}
+
 /* ---------- QuestFit: read only ----------
    Reads your own row in QuestFit's "saves" table and never writes to it. Kept on this device as
    the finished numbers only, so the page also opens without a connection. */
@@ -1084,7 +1265,7 @@ function briefing() {
   }
   const more = (l, n) => l.length > n ? `<li class="none">and ${l.length - n} more</li>` : '';
   return `<section class="brief glass" aria-label="Daily briefing"><div><div class="label">Daily briefing</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { day: 'numeric', month: 'long' })}</div></div>
-    <div><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : ''}"><time>${esc(e.start || 'Any time')}</time><b title="${esc(e.title)}">${esc(e.title)}</b></li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
+    <div><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : ''}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b></li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
     <div><div class="label">Top tasks</div><ul>${top.map(k => `<li><b title="${esc(k.title)}">${esc(k.title)}</b>${isDay(k.due) ? `<small>${relDay(k.due)}</small>` : ''}</li>`).join('') || '<li class="none">Star a task to see it here</li>'}</ul></div>
     <div class="${late.length ? 'late' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div><ul>${late.slice(0, 3).map(o => `<li><b title="${esc(o.text)}">${esc(o.text)}</b><small>${relDay(o.when)}</small></li>`).join('') || '<li class="none">Nothing overdue</li>'}${more(late, 3)}</ul></div>${hide}</section>`;
 }
@@ -1129,7 +1310,7 @@ function dialog(html, cls = 'div') {
   d.showModal(); return d;
 }
 /* One form for everything you can add or edit. */
-function form({ title, fields, values = {}, save = 'Save', onSave, onDelete }) {
+function form({ title, info = '', fields, values = {}, save = 'Save', onSave, onDelete }) {
   const html = f => { const v = values[f.k] ?? f.def ?? '', id = 'f-' + f.k, req = f.req ? 'required' : '';
     if (f.type === 'toggle') return `<div class="f tog"><span id="${id}-l">${f.label}</span><button type="button" class="switch" role="switch" id="${id}" aria-checked="${!!v}" aria-labelledby="${id}-l" data-toggle></button></div>`;
     if (f.type === 'pick') return `<div class="f"><span class="fl" id="${id}-l">${f.label}</span><div class="pick" role="radiogroup" id="${id}" data-v="${v}" aria-labelledby="${id}-l">${f.opts.map((o, i) => `<button type="button" role="radio" aria-checked="${v === i + 1}" data-pick="${i + 1}">${f.icon(i + 1)}${o}</button>`).join('')}</div></div>`;
@@ -1137,7 +1318,7 @@ function form({ title, fields, values = {}, save = 'Save', onSave, onDelete }) {
       : f.type === 'select' ? `<select id="${id}">${Object.entries(f.opts).map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`
       : `<input id="${id}" type="${f.type === 'money' ? 'text' : f.type || 'text'}" ${f.type === 'money' ? 'inputmode="decimal"' : ''} ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} value="${esc(f.type === 'money' ? moneyInput(v === '' ? null : v) : v)}" ${req} placeholder="${esc(f.ph || '')}" maxlength="${f.len || 300}" autocomplete="off">`;
     return `<label class="f ${f.half ? 'half' : ''}"><span>${f.label}</span>${inp}</label>`; };
-  const d = dialog(`<form novalidate><h2>${esc(title)}</h2><div class="fields">${fields.map(html).join('')}</div><p class="err" role="alert" hidden></p><div class="dlg-f">${onDelete ? `<button type="button" class="btn danger" data-x="del">${ic('trash')}Delete</button>` : ''}<button type="button" class="btn" data-x="no">Cancel</button><button class="btn pri">${save}</button></div></form>`);
+  const d = dialog(`<form novalidate><h2>${esc(title)}</h2>${info}<div class="fields">${fields.map(html).join('')}</div><p class="err" role="alert" hidden></p><div class="dlg-f">${onDelete ? `<button type="button" class="btn danger" data-x="del">${ic('trash')}Delete</button>` : ''}<button type="button" class="btn" data-x="no">Cancel</button><button class="btn pri">${save}</button></div></form>`);
   const F = $('form', d), err = m => { const e = $('.err', d); e.textContent = m; e.hidden = !m; };
   d.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -1146,8 +1327,8 @@ function form({ title, fields, values = {}, save = 'Save', onSave, onDelete }) {
     if (b.dataset.x === 'no') d.close(); if (b.dataset.x === 'del') { d.close(); onDelete(); }
   });
   F.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); F.requestSubmit(); } });
-  F.addEventListener('submit', e => {
-    e.preventDefault(); const out = {};
+  F.addEventListener('submit', async e => {
+    e.preventDefault(); const out = {}, go = $('.btn.pri', F); if (go.disabled) return;
     for (const f of fields) { const el = $('#f-' + f.k, d); let v;
       if (f.type === 'toggle') v = el.getAttribute('aria-checked') === 'true';
       else if (f.type === 'pick') { v = +el.dataset.v || 0; if (!v) return err(`Choose ${f.label.toLowerCase()}.`); }
@@ -1157,7 +1338,8 @@ function form({ title, fields, values = {}, save = 'Save', onSave, onDelete }) {
         if (f.type === 'money' && v) { v = parseMoney(v); if (v == null || (v <= 0 && !f.neg)) { el.focus(); return err('Write the amount as a number, for example 249,50.'); } }
         if (f.type === 'number') { v = Math.round(+v); if (!(v >= f.min && v <= f.max)) { el.focus(); return err(`"${f.label}" must be between ${f.min} and ${f.max}.`); } } }
       out[f.k] = v; }
-    const bad = onSave(out); if (bad) return err(bad); d.close();
+    let bad = onSave(out); if (bad?.then) { err(''); go.disabled = true; bad = await bad; go.disabled = false; }
+    if (bad) return err(bad); d.close();
   });
   const first = $('input,textarea', F); if (first && matchMedia('(hover:hover)').matches) first.focus();
 }
@@ -1198,24 +1380,34 @@ function jobDates(v) { if (v.status === 'applied') { if (!v.applied) v.applied =
 const short = s => { s = String(s || '').split('\n')[0]; return s.length > 40 ? s.slice(0, 39) + '…' : s; };
 
 function newItem(kind, def = {}) {
-  const f = FORM[kind];
-  form({ title: 'New ' + f.name, fields: f.fields(), values: def, save: 'Add', onSave: v => {
+  const f = FORM[kind], fields = f.fields(), cals = kind === 'event' && gOn() ? (gMine().calendars || []).filter(c => c.write) : [];
+  if (cals.length) {   // where the new block goes
+    const last = gChoice().to, first = last === '' ? '' : (cals.find(c => c.id === last) || cals.find(c => c.main) || cals[0]).id;
+    fields.splice(4, 0, { k: 'where', label: 'Calendar', type: 'select', opts: { ...Object.fromEntries(cals.map(c => [c.id, 'Google: ' + c.name])), '': 'Only in this dashboard' } }); def = { ...def, where: first };
+  }
+  form({ title: 'New ' + f.name, fields, values: def, save: 'Add', onSave: v => {
     const bad = f.check?.(v); if (bad) return bad; if (f.fix) v = f.fix(v, {});
+    if (cals.length) { const { where, ...rest } = v; v = rest;
+      if (where) return gCreate(v, where).then(bad => { if (!bad && !weekDays().includes(v.date)) { weekStart = monday(v.date); render(); gLoad(); } return bad; });
+      commit(() => setSetting('gcal', { to: '' })); }
     commit(() => put(kind, { ...v, order: nextOrder(kind), created: new Date().toISOString() }));
     if (kind === 'event' && !weekDays().includes(v.date)) { weekStart = monday(v.date); render(); }
   } });
 }
 function editItem(kind, id) {
+  if (id?.startsWith('g:')) return gEdit(id);
   const f = FORM[kind], it = get(id); if (!it) return;
   form({ title: 'Edit ' + f.name, fields: f.fields(), values: it.data, onDelete: () => delItem(kind, id), onSave: v => {
     const bad = f.check?.(v); if (bad) return bad; if (f.fix) v = f.fix(v, it.data); commit(() => patch(id, v)); } });
 }
 function delItem(kind, id) {
+  if (id?.startsWith('g:')) return gDelete(id);
   const it = get(id); if (!it) return; const f = FORM[kind], name = short(it.data[f.label]);
   commit(() => { if (kind === 'folder') { for (const n of all('note')) if (n.folder === id) patch(n.id, { folder: '' }); if (ui.folder === id) ui.folder = 'all'; } del(id); },
     kind === 'folder' ? `Folder "${name}" deleted. Its notes are in Unsorted.` : name ? `Deleted "${name}"` : `Deleted the ${f.name}`);
 }
 function moveTo(kind, id, to) {
+  if (id.startsWith('g:')) return gMove(id, to);
   if (kind === 'event') commit(() => patch(id, { date: to }), `Moved to ${fmt(to, { weekday: 'long' })}`);
   if (kind === 'note') commit(() => patch(id, { folder: to }), `Moved to ${to ? get(to).data.name : 'Unsorted'}`);
   if (kind === 'project') commit(() => patch(id, { status: to, order: nextOrder(kind) }), `Moved to ${PSTAT[to]}`);
@@ -1241,15 +1433,16 @@ const ACT = {
     newItem(k, k === 'event' ? { date: el.dataset.date || (weekDays().includes(t) ? t : weekStart) } : k === 'session' ? { date: t, minutes: 25 } : k === 'project' ? { status: el.dataset.status || 'active' } : k === 'job' ? { status: el.dataset.status || 'saved' } : {}); },
   edit: el => editItem(el.dataset.kind, idOf(el)),
   del: el => delItem(el.dataset.kind, idOf(el)),
-  move: el => { const k = el.dataset.kind, id = idOf(el), d = get(id).data;
+  move: el => { const k = el.dataset.kind, id = idOf(el), d = id.startsWith('g:') ? gFind(id) : get(id).data;
     const opts = k === 'event' ? weekDays().filter(x => x !== d.date).map(x => [x, fmt(x, { weekday: 'long', day: 'numeric' })]) : k === 'note' ? [['', 'Unsorted'], ...folders().map(f => [f.id, f.name])].filter(o => o[0] !== noteFolder(d)) : Object.entries(k === 'project' ? PSTAT : JSTAT).filter(o => o[0] !== d.status);
     if (!opts.length) return toast('Create a folder first, then you can move notes into it.');
     menu(el, 'Move to', opts.map(o => ({ text: o[1], do: () => moveTo(k, id, o[0]) }))); },
-  'done-event': el => { const i = get(idOf(el)); commit(() => patch(i.id, { done: !i.data.done })); },
+  'done-event': el => { const id = idOf(el), g = id.startsWith('g:') && gFind(id); if (g) return commit(() => gMark(g, { done: !g.done })); const i = get(id); commit(() => patch(i.id, { done: !i.data.done })); },
   'done-task': el => { const i = get(idOf(el)), on = !i.data.done; commit(() => patch(i.id, { done: on, doneAt: on ? stamp() : null }), on ? `Done: "${short(i.data.title)}"` : ''); },
   star: el => { const i = get(idOf(el)); commit(() => patch(i.id, { star: !i.data.star })); },
   'show-done': () => { ui.showDone = !ui.showDone; saveUi(); render(); },
-  week: el => { const n = +el.dataset.n; weekStart = n ? addDays(weekStart, n) : monday(ymd()); render(); },
+  week: el => { const n = +el.dataset.n; weekStart = n ? addDays(weekStart, n) : monday(ymd()); render(); gLoad(); },
+  'g-connect': () => gConnect(), 'g-cal': () => gcalDialog(),
   mood: el => { const d = el.dataset.date, old = get('mood-' + d);
     form({ title: d === ymd() ? 'How is today?' : 'How was ' + fmt(d, { weekday: 'long' }) + '?', values: old?.data || {}, fields: [{ k: 'mood', label: 'Mood', type: 'pick', opts: MOODS, icon: face }, { k: 'energy', label: 'Energy', type: 'pick', opts: ENERGY, icon: n => energyBars(n).replace('class="bars"', 'class="bars" style="margin:0"') }, { k: 'note', label: 'Note (optional)' }],
       onSave: v => commit(() => put('mood', { ...v, date: d }, 'mood-' + d)), onDelete: old ? () => commit(() => del('mood-' + d), 'Check-in deleted') : null }); },
@@ -1309,13 +1502,13 @@ function settings(sorting) {
     <form id="cat-form" style="padding:0"><div class="label">Sorting blocks</div><p class="muted small">A block is sorted by the words in its title. Separate words with commas. Types that count are part of the week's progress and can become overdue.</p>
     ${['job', 'ugc', 'other'].map(k => `<div class="fields" style="align-items:end"><label class="f half"><span>Name</span><input id="c-${k}-n" value="${esc(C[k].name)}" maxlength="24" required></label>${k === 'other' ? '<div class="f half"><span>Everything else</span><div style="min-height:42px"></div></div>' : `<label class="f half"><span>Words</span><input id="c-${k}-w" value="${esc(C[k].words)}" maxlength="200"></label>`}<div class="f tog" style="margin-top:-4px"><span class="small muted" id="c-${k}-l">Counts in progress</span><button type="button" class="switch" role="switch" id="c-${k}-c" aria-checked="${C[k].count}" aria-labelledby="c-${k}-l" data-toggle></button></div></div>`).join('')}
     <div class="dlg-f"><button class="btn pri">Save sorting</button></div></form>
-    <div class="label">Sync</div><div class="row" style="flex-wrap:wrap"><button class="btn" data-x="sync">${ic('cloud')}${session ? 'Sync and sign out' : 'Sign in to sync'}</button></div>
+    <div class="label">Connections</div><div class="row" style="flex-wrap:wrap"><button class="btn" data-x="sync">${ic('cloud')}${session ? 'Sync and sign out' : 'Sign in to sync'}</button><button class="btn" data-x="gcal">${ic('week')}Google Calendar</button></div>
     <div class="label">Backup</div><p class="muted small">${session ? 'Your things are saved on this device and synced to your account. A backup file is still a good idea.' : 'Everything is saved in this browser on this device. Clearing the browser\'s data deletes it, so sign in to sync or keep a backup file.'} Last backup: ${ui.lastBackup ? relDay(ui.lastBackup) : 'never'}.</p>
     <div class="row" style="flex-wrap:wrap"><button class="btn" data-x="save">${ic('save')}Download backup</button><button class="btn" data-x="load">${ic('load')}Restore from file</button></div>
     <div class="dlg-f"><button class="btn" data-x="ok">Close</button></div></div>`);
   d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
     if ('toggle' in b.dataset) b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
-    if (b.dataset.x === 'ok') d.close(); if (b.dataset.x === 'sync') { d.close(); syncDialog(); } if (b.dataset.x === 'save') { backup(); d.close(); } if (b.dataset.x === 'load') { d.close(); $('#file').click(); } });
+    if (b.dataset.x === 'ok') d.close(); if (b.dataset.x === 'sync') { d.close(); syncDialog(); } if (b.dataset.x === 'gcal') { d.close(); gcalDialog(); } if (b.dataset.x === 'save') { backup(); d.close(); } if (b.dataset.x === 'load') { d.close(); $('#file').click(); } });
   $('#cat-form', d).addEventListener('submit', e => { e.preventDefault(); const v = {};
     for (const k of ['job', 'ugc', 'other']) v[k] = { name: $(`#c-${k}-n`, d).value.trim() || CAT_DEF[k].name, words: $(`#c-${k}-w`, d)?.value.trim() ?? '', count: $(`#c-${k}-c`, d).getAttribute('aria-checked') === 'true' };
     commit(() => setSetting('cats', v)); d.close(); toast('Sorting saved', { ms: 2500 }); });
@@ -1405,7 +1598,7 @@ function dragEnd(ok) {
   cancelAnimationFrame(d.raf); d.ghost.remove(); clearMarks(); document.body.classList.remove('dragging'); d.el.classList.remove('lifted'); dragJustEnded = Date.now();
   const t = d.target; if (!ok || !t) return render();
   if (t.card) { const L = layout(), o = L.defs.map(c => c.id).filter(x => x !== d.id); o.splice(o.indexOf(t.card) + (t.after ? 1 : 0), 0, d.id); return commit(() => saveLayout(o, L.hidden)); }
-  if (t.to != null) { const cur = get(d.id).data; if ((d.type === 'event' ? cur.date : noteFolder(cur)) === t.to) return render(); return moveTo(d.type, d.id, t.to); }
+  if (t.to != null) { const cur = d.id.startsWith('g:') ? gFind(d.id) || {} : get(d.id).data; if ((d.type === 'event' ? cur.date : noteFolder(cur)) === t.to) return render(); return moveTo(d.type, d.id, t.to); }
   const ids = $$(`[data-drag="${d.type}"]`, t.zone).map(x => x.dataset.id), to = t.zone.dataset.to, order = () => ids.forEach((id, i) => { if (get(id).data.order !== i + 1) patch(id, { order: i + 1 }); });
   const was = get(d.id).data.status;
   if (d.type === 'job' && to !== was) return setJob(d.id, to, order);
@@ -1461,8 +1654,11 @@ addEventListener('storage', e => {   // changed in another tab
   if (e.key === K.timer) { timer = load(K.timer, { mins: 25, endAt: null, left: null, label: '' }); if (!D && !document.activeElement?.matches?.('input,textarea')) render(); }
 });
 items = readItems();
+const back = new URLSearchParams(location.search);
+if (location.search) history.replaceState(null, '', location.pathname + location.hash);
 page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week';
 render(); tick(); sync();
+if (back.has('state') && (back.has('code') || back.has('error'))) gReturn(back);
 setInterval(() => { if (!document.hidden) sync(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden || unsent().length) sync(); });
 addEventListener('online', sync);

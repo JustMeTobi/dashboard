@@ -8,6 +8,14 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Say which model to use before each phase: Sonnet for building, Opus for planning and stubborn bugs, Haiku for tiny text or CSS changes.
 - No personal data or secrets in the code. It will be in a public repo.
 
+## Look and motion
+- Deep navy background, glass cards, minimalistic. The owner chose this; no green or brown glows.
+- Amber (`--accent`) only means "you are here" or "do this": current page, today, progress, the main button of a card.
+- Fixed mark colours: Job and money in `--blue`, UGC and money out `--pink`, overdue `--warn`. Use the variables.
+- Motion follows the Motion switch in Settings (`ui.motion`, per device, on), **not** the system's "reduce motion": the owner's PC has Windows animations off but wants motion here.
+- `render()` replaces the whole page, so movement is played afterwards (`snapshot`/`glide`). Cards only slide in from `go()` (`enter`), never on a sync or timed redraw.
+- Nothing may move by itself except the small bars while music plays.
+
 ## Phases
 1. Local file, everything manual works (built)
 2. GitHub Pages + Supabase sync (built)

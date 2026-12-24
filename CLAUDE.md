@@ -49,10 +49,11 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 ## Sonos
 - Spotify refuses every command for a Sonos speaker ("Restricted device"). So when the music is on one, the Now playing buttons go to Sonos (`spCmd`), and Sonos says whether it plays, the position, volume, shuffle and repeat (`soOver`). Song and cover still come from Spotify.
 - The speaker is matched by name: Spotify's device name against Sonos's group or speaker names.
-- Starting a playlist or song on the speaker is not possible from here.
+- Sonos's service cannot start Spotify content by ID, so the only choice is the "Sonos favourites" card. Starting one replaces the speaker's queue.
+- Music that Sonos started is unknown to Spotify, so the song then comes from Sonos (shown as "from Sonos"). `ui.sonos` is the speaker used last.
 - The function `dash-sonos` holds the Sonos login and does every Sonos call, like `dash-google`; deployed with `verify_jwt: false`. Table `dash_sonos`: RLS, no policies, owner's row added by hand.
 - Secrets in Supabase: `SONOS_CLIENT_ID`, `SONOS_CLIENT_SECRET`, typed in by the owner. The redirect URL in the Sonos integration is the dashboard's own; a `state` starting with `so-` marks a Sonos return.
-- Sonos's terms forbid controlling speakers over the home network, and ask for credit wherever its song data is shown (none is shown).
+- Sonos's terms forbid controlling speakers over the home network, and ask for credit wherever its song data is shown: keep the "from Sonos" texts.
 - Sonos is only asked while the Spotify page is open.
 
 ## Sync and hosting

@@ -94,6 +94,8 @@ const COMMANDS: Record<string, (value: unknown) => [string, unknown?]> = {
   previous: () => ["/playback/skipToPreviousTrack"],
   seek: v => ["/playback/seek", { positionMillis: whole(v, 864e5, "position") }],
   volume: v => ["/groupVolume", { volume: whole(v, 100, "volume") }],
+  // REPLACE puts the favourite in place of what was queued on the speaker, then starts it
+  favorite: v => { if (typeof v !== "string" || !v || v.length > 64) throw bad("favourite"); return ["/favorites", { favoriteId: v, action: "REPLACE", playOnCompletion: true }]; },
   shuffle: v => { if (typeof v !== "boolean") throw bad("shuffle"); return ["/playback/playMode", { playModes: { shuffle: v } }]; },
   repeat: v => { if (typeof v !== "string" || !Object.hasOwn(REPEAT, v)) throw bad("repeat"); return ["/playback/playMode", { playModes: REPEAT[v] }]; },
 };
@@ -102,8 +104,16 @@ const ACTIONS: Record<string, (user: string, refresh: string, b: any) => Promise
   async now(user, refresh, b) {
     const at = groupAt(b.group), p = await sonos(user, refresh, at + "/playback");
     const v = await sonos(user, refresh, at + "/groupVolume").catch(() => null);   // the rest still works without the volume
-    return { state: String(p.playbackState || ""), position: Number.isFinite(p.positionMillis) ? p.positionMillis : null, shuffle: !!p.playModes?.shuffle,
+    const m = await sonos(user, refresh, at + "/playbackMetadata").catch(() => null), t = m?.currentItem?.track;   // the song, for music Spotify knows nothing about
+    return { title: String(t?.name || m?.streamInfo || m?.container?.name || ""), artist: String(t?.artist?.name || ""), duration: Number(t?.durationMillis) || 0,
+      state: String(p.playbackState || ""), position: Number.isFinite(p.positionMillis) ? p.positionMillis : null, shuffle: !!p.playModes?.shuffle,
       repeat: p.playModes?.repeatOne ? "track" : p.playModes?.repeat ? "context" : "off", volume: Number.isFinite(v?.volume) ? v.volume : null, fixed: !!v?.fixed };
+  },
+  async favorites(user, refresh) {
+    const items: any[] = [];
+    for (const h of ((await sonos(user, refresh, "/households")).households || []).slice(0, 5))
+      for (const f of (await sonos(user, refresh, `/households/${encodeURIComponent(h.id)}/favorites`)).items || []) items.push({ id: String(f.id), name: String(f.name || "Favourite"), from: String(f.service?.name || "") });
+    return { items };
   },
   async command(user, refresh, b) {
     const at = groupAt(b.group);

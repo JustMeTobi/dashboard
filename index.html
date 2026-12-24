@@ -1365,7 +1365,7 @@ function spCards() {
    through the function "dash-sonos". The song and cover still come from Spotify. */
 const soCall = (action, body = {}) => api('/functions/v1/dash-sonos', { method: 'POST', body: { action, ...body } });
 let SO;
-const soReset = () => { SO = { user: session?.user, data: null, error: '', busy: null, at: 0 }; };
+const soReset = () => { SO = { user: session?.user, data: null, error: '', busy: null, at: 0, favorites: null, favError: '', favBusy: null, favAt: 0, pick: null }; };
 const soProblem = e => e instanceof TypeError ? 'No connection to Sonos.' : e.message || 'Sonos could not be reached.';
 /* the login and the list of speakers */
 function soLoad() {
@@ -1382,21 +1382,68 @@ function soMatch(name) {
   const l = SO.data?.speakers || [], one = String(name || '').replace(/ \+ \d+$/, '');
   return l.find(g => g.name === name) || l.find(g => g.players?.includes(one)) || null;
 }
-/* what Spotify said, with what Sonos knows better: playing or not, position, volume, shuffle and repeat */
+/* What Spotify said, with what Sonos knows better: playing or not, position, volume, shuffle and repeat.
+   Music that Sonos started itself (a favourite) is unknown to Spotify, so then the song comes from Sonos too. */
 async function soOver(s) {
-  const held = !s?.item && SPD.state?.sonos ? SPD.state : null, was = held || s;   // Spotify may go quiet about a paused speaker
-  if (!was?.device?.is_restricted || !session) return s;
+  const mine = SPD.state?.sonos ? SPD.state : null, was = s?.item ? s : mine || s;   // Spotify may go quiet about a paused speaker
+  const closed = !!was?.device?.is_restricted, quiet = !s?.is_playing;
+  if (!session || !(closed || (quiet && ui.sonos))) return s;
   if (SO.user !== session.user) soReset();
   if (!SO.data || Date.now() - SO.at > 60000) await soLoad();
-  const g = SO.data?.connected && soMatch(was.device.name); if (!g) return s;
+  if (!SO.data?.connected) return s;
+  const named = closed ? soMatch(was.device.name) : null, g = (quiet && SO.data.speakers.find(x => x.id === ui.sonos)) || named; if (!g) return s;
   try {
     const r = await soCall('now', { group: g.id }); SO.error = '';
-    return { ...was, sonos: g.id, is_playing: r.state === 'PLAYBACK_STATE_PLAYING' || r.state === 'PLAYBACK_STATE_BUFFERING', progress_ms: r.position ?? was.progress_ms, shuffle_state: r.shuffle, repeat_state: r.repeat,
-      device: { ...was.device, volume_percent: r.volume, supports_volume: r.volume != null && !r.fixed } };
+    const going = r.state === 'PLAYBACK_STATE_PLAYING' || r.state === 'PLAYBACK_STATE_BUFFERING';
+    if (!closed && !going && mine?.sonos !== g.id) return s;   // nothing is on there: leave Spotify's picture
+    const known = named?.id === g.id && was.item && (!r.title || r.title === was.item.name);
+    if (!known && !r.title) return s;
+    if (ui.sonos !== g.id) { ui.sonos = g.id; saveUi(); }   // the speaker you used last, for favourites
+    const base = known ? was : { own: true, item: { type: 'track', name: r.title, artists: r.artist ? [{ name: r.artist }] : [], duration_ms: r.duration }, device: { name: g.name, type: 'Speaker', is_restricted: true, is_active: true } };
+    return { ...base, sonos: g.id, is_playing: going, progress_ms: r.position ?? base.progress_ms ?? 0, shuffle_state: r.shuffle, repeat_state: r.repeat,
+      device: { ...base.device, volume_percent: r.volume, supports_volume: r.volume != null && !r.fixed } };
   } catch (e) {
     SO.error = soProblem(e); if (e.code === 'gone' || e.code === 'reconnect') { SO.data = null; SO.at = 0; }
     return s;
   }
+}
+
+/* your Sonos favourites: the one way to choose what a Sonos speaker plays */
+function soFavs() {
+  const so = SO; if (!session) return;
+  return so.favBusy ||= (async () => {
+    so.favAt = Date.now();
+    if (!so.data) await soLoad();
+    if (!so.data?.connected) return;
+    try { so.favorites = (await soCall('favorites')).items; so.favError = ''; }
+    catch (e) { so.favError = soProblem(e); }
+  })().finally(() => { so.favBusy = null; if (so === SO) spPaint(); });
+}
+function soPick() {
+  const l = SO.data?.speakers || [];
+  return [SO.pick, SPD.state?.sonos, ui.sonos].map(id => l.find(g => g.id === id)).find(Boolean) || l[0] || null;
+}
+function soFavHtml() {
+  const d = SO.data, say = t => `<p class="muted small">${t}</p>`, failed = SO.favError || (d ? '' : SO.error);
+  const err = failed ? `<p class="err" role="alert">${esc(failed)}</p>` : '';
+  const again = `<button class="btn sm" data-act="so-favs" data-k="so-favs">Refresh</button>`;
+  if (!d) return failed ? err + again : empty('Asking Sonos…');
+  if (d.owner === false) return say('Sonos is only set up for the owner of this dashboard.');
+  if (!d.connected) return d.ready ? say('Connect Sonos to start your favourites from here.') + '<div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="so-connect" data-k="so-connect-fav">Connect Sonos</button></div>' : say('Sonos is not set up.');
+  const f = SO.favorites, on = soPick();
+  if (!f) return failed ? err + again : empty('Getting your favourites…');
+  const speakers = f.length && d.speakers.length > 1 ? `<div class="seg" style="margin-bottom:10px;flex-wrap:wrap">${d.speakers.map((g, i) => `<button data-act="so-speaker" data-v="${esc(g.id)}" data-k="spk${i}" aria-pressed="${g.id === on?.id}">${esc(g.name)}</button>`).join('')}</div>` : '';
+  const rows = f.map((x, i) => `<div class="li sp-row"><span class="art">${ic('spotify')}</span><span class="main"><b>${esc(x.name)}</b><small>${esc(x.from || 'Sonos favourite')}</small></span><button class="ib" data-act="so-start" data-i="${i}" data-k="fav${i}" title="Play" aria-label="Play ${esc(x.name)}" ${on ? '' : 'disabled'}>${ic('play')}</button></div>`).join('');
+  return err + speakers + (f.length ? `<div class="list scroll">${rows}</div>` : empty('No favourites yet. In the Sonos app, save a playlist as a favourite, then press Refresh.'))
+    + `<div class="row" style="margin-top:10px;gap:10px">${again}<span class="muted small">${f.length && on ? `Plays on ${esc(on.name)} · ` : ''}from Sonos</span></div>`;
+}
+async function soStart(i) {
+  const f = SO.favorites?.[i], g = soPick(); if (!f || !g) return;
+  SPD.seq++;
+  try { await soCall('command', { group: g.id, command: 'favorite', value: f.id }); }
+  catch (e) { if (e.code === 'gone' || e.code === 'reconnect') { SO.at = 0; soLoad(); } return toast(soProblem(e)); }
+  ui.sonos = g.id; saveUi(); SPD.seq++; toast(`Starting ${short(f.name)} on ${g.name}`, { ms: 4000 });
+  setTimeout(spRefresh, 800); setTimeout(spRefresh, 2500);
 }
 async function soConnect() {
   if (!session) return signInDialog();
@@ -1410,11 +1457,11 @@ async function soReturn(q) {
   const a = readJson(S.soauth); localStorage.removeItem(S.soauth);
   if (!a || a.state !== q.get('state') || a.user !== session?.user || Date.now() - a.at > 15 * 60000) return toast('That Sonos login has expired. Connect again.');
   if (q.get('error')) return toast(q.get('error') === 'access_denied' ? 'Sonos was not connected.' : 'Sonos stopped the login: ' + short(q.get('error')));
-  try { await soCall('connect', { code: q.get('code'), redirect: gPage() }); toast('Sonos is connected', { ms: 4000 }); soReset(); await soLoad(); spRefresh(); }
+  try { await soCall('connect', { code: q.get('code'), redirect: gPage() }); toast('Sonos is connected', { ms: 4000 }); soReset(); await soLoad(); soFavs(); spRefresh(); }
   catch (e) { toast(soProblem(e), { ms: 12000 }); }
 }
 async function soOff() {
-  try { await soCall('disconnect'); soReset(); await soLoad(); if (SPD.state?.sonos) SPD.state = undefined; spPaint(); spRefresh(); toast('Sonos is disconnected.'); }
+  try { await soCall('disconnect'); soReset(); await soLoad(); soFavs(); if (SPD.state?.sonos) SPD.state = undefined; spPaint(); spRefresh(); toast('Sonos is disconnected.'); }
   catch (e) { toast(soProblem(e)); }
 }
 async function soCmd(group, command, value) {
@@ -1467,8 +1514,8 @@ function spNowHtml() {
   const vol = d && d.supports_volume !== false && !shut && d.volume_percent != null;
   return `${err}<div class="sp-now">${spArt(images, 'big')}<div class="sp-main">
     <p class="sp-title">${spLink(it, esc(it.name))}</p><p class="muted">${esc(spBy(it))}</p>
-    <p class="muted small">On ${esc(d?.name || 'your device')}${s.sonos ? ', controlled through Sonos' : ''} · from Spotify</p></div></div>
-    <input type="range" class="sp-seek" id="sp-seek" data-k="seek" min="0" max="${it.duration_ms || 0}" step="1000" value="0" aria-label="Position in the song" ${no.seeking || shut ? 'disabled' : ''}>
+    <p class="muted small">On ${esc(d?.name || 'your device')}${s.sonos ? ', controlled through Sonos' : ''} · from ${s.own ? 'Sonos' : 'Spotify'}</p></div></div>
+    <input type="range" class="sp-seek" id="sp-seek" data-k="seek" min="0" max="${it.duration_ms || 0}" step="1000" value="0" aria-label="Position in the song" ${no.seeking || shut || !it.duration_ms ? 'disabled' : ''}>
     <div class="row sp-times"><span id="sp-pos">0:00</span><span>${spTime(it.duration_ms || 0)}</span></div>
     <div class="sp-ctl">${spBtn('sp-shuffle', 'shuffle', 'Shuffle', `aria-pressed="${!!s.shuffle_state}" ${shut || no.toggling_shuffle ? 'disabled' : ''}`)}
       ${spBtn('sp-prev', 'skipprev', 'Previous', shut || no.skipping_prev ? 'disabled' : '')}
@@ -1502,6 +1549,7 @@ function spPlayerCards() {
   return [
     card('sp-now', 'Now playing', 's7', () => `<div id="sp-now">${spNowHtml()}</div>`, () => `<button class="ib" data-act="sp-menu" title="Spotify settings" aria-label="Spotify settings">${ic('gear')}</button>`),
     card('sp-dev', 'Play on', 's5', () => `<div id="sp-dev">${spDevHtml()}</div>`),
+    ...(session ? [card('so-fav', 'Sonos favourites', 'full', () => `<div id="so-fav">${soFavHtml()}</div>`)] : []),
     card('sp-lists', 'Your playlists', 's5', () => `<div id="sp-lists">${spListHtml()}</div>`),
     card('sp-search', 'Search', 's7', () => `<form class="quick" data-form="sp-search"><input id="sp-q" data-keep type="search" placeholder="Search Spotify" aria-label="Search Spotify" maxlength="200" autocomplete="off"><button class="btn pri">Search</button></form>
       <div class="seg" style="margin-bottom:10px;flex-wrap:wrap">${Object.entries(SP_TYPES).map(([k, n]) => `<button data-act="sp-type" data-v="${k}" aria-pressed="${SPD.type === k}">${n}</button>`).join('')}</div><div id="sp-results">${spResultHtml()}</div>`)];
@@ -1509,7 +1557,7 @@ function spPlayerCards() {
 
 /* change only the part that differs, so a focused button stays focused */
 function spPaint() {
-  for (const [id, make] of [['sp-now', spNowHtml], ['sp-dev', spDevHtml], ['sp-lists', spListHtml], ['sp-results', spResultHtml]]) {
+  for (const [id, make] of [['sp-now', spNowHtml], ['sp-dev', spDevHtml], ['sp-lists', spListHtml], ['sp-results', spResultHtml], ['so-fav', soFavHtml]]) {
     const el = document.getElementById(id); if (!el) continue;
     const html = make(); if (el._h === html || (id === 'sp-now' && SPD.drag)) continue;
     const a = el.contains(document.activeElement) ? document.activeElement.dataset.k : '', top = $('.scroll', el)?.scrollTop;
@@ -1568,6 +1616,7 @@ function spAfter() {
   if (!spOn()) return;
   if (SO.user !== session?.user) soReset();
   if (Date.now() - SO.at > 60000) soLoad();
+  if (Date.now() - SO.favAt > 60000) soFavs();
   const who = sp.user + '|' + sp.at; if (who !== spFor) { spFor = who; spReset(); }
   spBar(); spRefresh();
   if (!SPD.lists && !SPD.listsAsked) { SPD.listsAsked = true; const data = SPD; spGuard(spLists).then(ok => { if (!ok && data === SPD) { data.listsAsked = false; data.listsFailed = true; spPaint(); } }); }
@@ -1632,7 +1681,7 @@ setInterval(() => {
   if (!spOn()) { if (spPlayer) spStopHere(); return; }
   if (page !== 'spotify' || document.hidden || !document.getElementById('sp-now')) return;
   spBar();
-  const s = SPD.state, wait = s?.is_playing ? 5000 : 12000, over = s?.is_playing && s.item && spProgress() >= s.item.duration_ms;
+  const s = SPD.state, wait = s?.is_playing ? 5000 : 12000, over = s?.is_playing && s.item?.duration_ms && spProgress() >= s.item.duration_ms;
   if (Date.now() - SPD.asked > (over ? 1500 : wait)) spRefresh();
 }, 500);
 document.addEventListener('input', e => { if (e.target.id === 'sp-seek' || e.target.id === 'sp-vol') { SPD.drag = e.target.id; if (e.target.id === 'sp-seek') $('#sp-pos').textContent = spTime(+e.target.value); } });
@@ -1649,7 +1698,7 @@ function spMenu() {
 function spPlay(el) {
   const d = el.dataset, x = d.list != null ? SPD.lists[+d.list] : SPD.results[+d.result]; if (!x) return;
   const body = x.type === 'track' ? { uris: SPD.results.slice(+d.result).filter(t => t.type === 'track').map(t => t.uri) } : { context_uri: x.uri };
-  const on = SPD.state?.device; if (on?.is_restricted) return toast(SPD.state.sonos ? `A playlist or song cannot be started on ${on.name} from here. Start it in the Spotify app, or pick another device under "Play on".` : spShut(on) + ' Pick another device under "Play on" first.');
+  const on = SPD.state?.device; if (on?.is_restricted) return toast(SPD.state.sonos ? `A playlist or song cannot be started on ${on.name} from here. Save it as a Sonos favourite, start it in the Spotify app, or pick another device under "Play on".` : spShut(on) + ' Pick another device under "Play on" first.');
   spPlayer?.activateElement?.(); spDo('PUT', '/me/player/play', {}, body);
 }
 
@@ -1885,7 +1934,7 @@ const ACT = {
   'sp-here': () => spHere(), 'sp-play': el => spPlay(el), 'sp-menu': () => spMenu(),
   'sp-type': el => { SPD.type = el.dataset.v; SPD.results = null; SPD.next = 0; $$('[data-act=sp-type]').forEach(b => b.setAttribute('aria-pressed', b === el)); spPaint(); spSearch(); },
   'sp-more': () => spSearch(true), 'sp-more-lists': () => spGuard(spLists),
-  'so-connect': () => soConnect(),
+  'so-connect': () => soConnect(), 'so-favs': () => soFavs(), 'so-start': el => soStart(+el.dataset.i), 'so-speaker': el => { SO.pick = el.dataset.v; spPaint(); },
   'sp-connect': () => spConnect().catch(e => toast(spProblem(e))), 'sp-client': () => spClientForm(),
   'sp-copy': () => navigator.clipboard.writeText(gPage()).then(() => toast('Address copied', { ms: 2500 }), () => toast('Could not copy. Mark the address and copy it yourself.')),
   mood: el => { const d = el.dataset.date, old = get('mood-' + d);

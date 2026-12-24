@@ -1,4 +1,4 @@
-/* Sonos for the dashboard, a small test: log in and pause. Keeps the Sonos login on the server.
+/* Sonos for the dashboard: the buttons for a speaker Spotify will not let other apps control. Keeps the Sonos login on the server.
    Secrets (set in Supabase, never in this repo): SONOS_CLIENT_ID, SONOS_CLIENT_SECRET.
    Only people with a row in dash_sonos are let in. */
 declare const Deno: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void };
@@ -57,15 +57,15 @@ async function pass(user: string, refresh: string, fresh = false): Promise<strin
   passes.set(user, { token: data.access_token, until: Date.now() + (data.expires_in || 3600) * 1000, from: refresh });
   return data.access_token;
 }
-async function sonos(user: string, refresh: string, path: string, method = "GET"): Promise<any> {
+async function sonos(user: string, refresh: string, path: string, method = "GET", body?: unknown): Promise<any> {
   for (let again = false; ; again = true) {
     const t = await pass(user, refresh, again);
-    const r = await get(API + path, { method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json", "User-Agent": "dashboard/1.0" } });
+    const r = await get(API + path, { method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json", "User-Agent": "dashboard/1.0" }, body: body === undefined ? undefined : JSON.stringify(body) });
     if (r.status === 401 && !again) continue;
     const data: any = await r.json().catch(() => null);
     if (r.ok) return data || {};
     const why = word(data?.errorCode);
-    if (r.status === 410 || why === "ERROR_GROUP_CHANGED" || why === "ERROR_INVALID_OBJECT_ID") throw new Fail(404, "gone", "The speaker group changed. Press Check again.");
+    if (r.status === 410 || why === "ERROR_GROUP_CHANGED" || why === "ERROR_INVALID_OBJECT_ID") throw new Fail(404, "gone", "The speaker group changed. Try again in a moment.");
     throw new Fail(502, "sonos", `Sonos refused: ${why || "error"} (${r.status})`);
   }
 }
@@ -74,21 +74,43 @@ async function sonos(user: string, refresh: string, path: string, method = "GET"
 async function speakers(user: string, refresh: string) {
   const out: any[] = [];
   for (const h of ((await sonos(user, refresh, "/households")).households || []).slice(0, 5)) {
-    const d = await sonos(user, refresh, `/households/${encodeURIComponent(h.id)}/groups`);
-    for (const g of d.groups || []) out.push({ id: String(g.id), name: String(g.name || "Speaker"), state: String(g.playbackState || "") });
+    const d = await sonos(user, refresh, `/households/${encodeURIComponent(h.id)}/groups`), names = new Map((d.players || []).map((p: any) => [p.id, String(p.name || "")]));
+    for (const g of d.groups || []) out.push({ id: String(g.id), name: String(g.name || "Speaker"), players: (g.playerIds || []).map((id: string) => names.get(id)).filter(Boolean) });
   }
   return out;
 }
-const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+const bad = (what: string) => new Fail(400, "bad", "Missing or wrong: " + what);
+function groupAt(v: unknown) {
+  if (typeof v !== "string" || !/^[\w:.-]{1,200}$/.test(v) || /^\.+$/.test(v)) throw bad("speaker");
+  return "/groups/" + encodeURIComponent(v);
+}
+const whole = (v: unknown, max: number, what: string) => { if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > max) throw bad(what); return v; };
+const REPEAT: Record<string, { repeat: boolean; repeatOne: boolean }> = { off: { repeat: false, repeatOne: false }, context: { repeat: true, repeatOne: false }, track: { repeat: false, repeatOne: true } };
+/* each button: the Sonos address after the speaker, and what to send along */
+const COMMANDS: Record<string, (value: unknown) => [string, unknown?]> = {
+  play: () => ["/playback/play"],
+  pause: () => ["/playback/pause"],
+  next: () => ["/playback/skipToNextTrack"],
+  previous: () => ["/playback/skipToPreviousTrack"],
+  seek: v => ["/playback/seek", { positionMillis: whole(v, 864e5, "position") }],
+  volume: v => ["/groupVolume", { volume: whole(v, 100, "volume") }],
+  shuffle: v => { if (typeof v !== "boolean") throw bad("shuffle"); return ["/playback/playMode", { playModes: { shuffle: v } }]; },
+  repeat: v => { if (typeof v !== "string" || !Object.hasOwn(REPEAT, v)) throw bad("repeat"); return ["/playback/playMode", { playModes: REPEAT[v] }]; },
+};
 const ACTIONS: Record<string, (user: string, refresh: string, b: any) => Promise<unknown>> = {
   async status(user, refresh) { return { connected: true, speakers: await speakers(user, refresh) }; },
-  async pause(user, refresh, b) {
-    if (typeof b.group !== "string" || !/^[\w:.-]{1,200}$/.test(b.group) || /^\.+$/.test(b.group)) throw new Fail(400, "bad", "Missing or wrong: speaker");
-    const at = `/groups/${encodeURIComponent(b.group)}/playback`;
-    await sonos(user, refresh, at + "/pause", "POST");
-    await wait(1500);
-    const now = await sonos(user, refresh, at).catch(() => null);   // the pause went through even if this look fails
-    return { ok: true, state: String(now?.playbackState || "") };
+  async now(user, refresh, b) {
+    const at = groupAt(b.group), p = await sonos(user, refresh, at + "/playback");
+    const v = await sonos(user, refresh, at + "/groupVolume").catch(() => null);   // the rest still works without the volume
+    return { state: String(p.playbackState || ""), position: Number.isFinite(p.positionMillis) ? p.positionMillis : null, shuffle: !!p.playModes?.shuffle,
+      repeat: p.playModes?.repeatOne ? "track" : p.playModes?.repeat ? "context" : "off", volume: Number.isFinite(v?.volume) ? v.volume : null, fixed: !!v?.fixed };
+  },
+  async command(user, refresh, b) {
+    const at = groupAt(b.group);
+    if (typeof b.command !== "string" || !Object.hasOwn(COMMANDS, b.command)) throw bad("command");
+    const [path, body] = COMMANDS[b.command](b.value);
+    await sonos(user, refresh, at + path, "POST", body);
+    return { ok: true };
   },
   async disconnect(user) { passes.delete(user); await saveLogin(user, null); return { ok: true }; },
 };

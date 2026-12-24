@@ -175,6 +175,7 @@ select option{background:var(--solid);color:var(--ink)}
 .brief li b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .brief li time,.brief li small{color:var(--ink-2);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .brief li.done b{color:var(--ink-3);text-decoration:line-through}
+.brief li.skip b{color:var(--ink-3)}
 .brief .none{color:var(--ink-3)}
 .brief .late .label{color:var(--warn)}
 .brief .late svg.i{width:15px;height:15px}
@@ -222,8 +223,8 @@ select option{background:var(--solid);color:var(--ink)}
 body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none!important;user-select:none!important}
 
 /* ---------- week ---------- */
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
-.dayc{background:var(--well);border:1px solid transparent;border-radius:calc(var(--r-l) * .78);padding:10px 8px;min-height:240px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.week{display:grid;grid-template-columns:var(--wk,repeat(7,minmax(0,1fr)));gap:8px}
+.dayc{background:var(--well);border:1px solid transparent;border-radius:calc(var(--r-l) * .78);padding:10px 8px;min-height:240px;display:flex;flex-direction:column;gap:7px;min-width:0;container-type:inline-size}
 .dayc.today{background:var(--cream)}
 .dayh{display:flex;align-items:center;justify-content:space-between;padding:0 2px 0 5px}
 .dayh div{line-height:1.1}
@@ -253,6 +254,58 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .block .tools,.item .tools{position:absolute;right:5px;top:-19px;z-index:3;box-shadow:0 6px 16px -6px rgba(0,0,0,.7);background:var(--solid);border:1px solid var(--line);border-radius:11px;opacity:0;pointer-events:none;transition:opacity .14s}
 .block:hover .tools,.block:focus-within .tools,.item:hover .tools,.item:focus-within .tools{opacity:1;pointer-events:auto}
 .block .tools .ib,.item .tools .ib{width:28px;height:28px}
+.block.skipped{background:transparent;border:1px dashed var(--line)}
+.block.skipped b{color:var(--ink-3)}
+/* narrow days: the tick moves to the corner, so the title gets the whole width */
+@container (max-width:165px){
+  .dayc .block{display:block;padding:8px}
+  .dayc .block .check{position:absolute;top:7px;right:7px;width:18px;height:18px}
+  .dayc .block .t{padding-right:22px;flex-wrap:wrap;row-gap:0}
+}
+
+/* ---------- overdue, with what to do about each ---------- */
+.latelist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.latelist li,.brief .latelist li{display:flex;gap:9px;align-items:flex-start;min-width:0;padding:0}
+.latelist li>div{flex:1;min-width:0}
+.latelist .check{width:20px;height:20px;margin-top:1px}
+.latelist b{display:block;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.latelist p{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:3px 0 0}
+.latelist small,.brief li .latelist small{font-size:12.5px;color:var(--ink-2);margin-right:2px;font-variant-numeric:tabular-nums}
+.mini{display:inline-flex;align-items:center;justify-content:center;min-height:26px;padding:0 10px;border-radius:99px;border:1px solid var(--line);background:var(--glass-2);font-size:12px;font-weight:600;white-space:nowrap;transition:background .14s}
+.mini:hover{background:var(--glass-3)}
+.brief .late .count{position:absolute;right:20px;top:12px;font:600 34px/1 var(--display);letter-spacing:-.03em}
+.late-f{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0 0}
+.dlg .latelist{gap:13px;max-height:52dvh;overflow:auto}
+.dlg .latelist b{white-space:normal;overflow-wrap:anywhere}
+.dlg p{margin:0}
+.l-body{display:grid;gap:12px}
+.l-toasts{display:grid;gap:8px;justify-items:center}
+.l-toasts:empty{display:none}
+.qd{display:flex;flex-wrap:wrap;gap:6px}
+.fq{display:grid;gap:6px}
+.fq>span{font-size:13px;font-weight:600;color:var(--ink-2)}
+
+/* quick check-in next to the day */
+.menu.moodpop{width:min(330px,calc(100vw - 16px));padding:4px 10px 10px}
+.menu.moodpop .label{padding:9px 2px 6px}
+.moodpop .pick{gap:5px}
+.menu.moodpop .pick button{display:grid;justify-items:center;width:auto;min-height:0;gap:5px;padding:9px 0;border-radius:13px;font-size:11.5px}
+.menu.moodpop .pick button[aria-checked=true]{background:var(--accent-soft);border-color:var(--accent)}
+.moodpop .pick .bars{margin:0;height:30px;align-items:center}
+.menu.moodpop .pick button:focus:not([aria-checked=true]){background:var(--glass-2)}   /* focus must not look like a choice */
+.menu.moodpop button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.menu.moodpop .more{justify-content:center;margin-top:7px;min-height:34px;font-size:13px;color:var(--ink-2)}
+@media (hover:none){.mini{min-height:34px;padding:0 12px}}
+@media (max-width:760px){.dlg .latelist small{flex-basis:100%}}   /* so all three buttons stay on one line */
+/* wide screens: tasks sit beside the calendar, as long as that is the card right after it */
+@media (min-width:1500px){
+  .grid:has(>[data-id=cal]+[data-id=tasks])>[data-id=cal]{grid-column:span 9}
+  .grid>[data-id=cal]+[data-id=tasks]{grid-column:span 3}
+  .grid:has(>[data-id=cal]+[data-id=tasks])>:is([data-id=prog],[data-id=log]){grid-column:span 6}
+  .grid>[data-id=cal]+[data-id=tasks] .scroll{max-height:460px}
+  .grid:has(>[data-id=cal]+[data-id=tasks])>[data-id=prog] .card-b{flex:1;display:flex;flex-direction:column;justify-content:center}
+  .grid:has(>[data-id=cal]+[data-id=tasks])>[data-id=log] .scroll{max-height:310px}
+}
 
 .prog{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
 .ring{position:relative;width:128px;height:128px;flex:none}
@@ -276,6 +329,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .li{display:flex;align-items:center;gap:11px;padding:8px 6px 8px 9px;border-radius:calc(var(--r-s) * 1.1);min-width:0;transition:background .14s}
 .li:hover{background:var(--glass-2)}
 .li .main{flex:1;min-width:0}
+.li button.main{display:block;border-radius:8px}
 .li .main b{font-weight:600;display:block;overflow-wrap:anywhere;line-height:1.35}
 .li .main small{color:var(--ink-2);font-size:13px}
 .li .main small.hot{color:var(--warn)}
@@ -943,7 +997,7 @@ function catOf(ev, C = cats()) {
   return best;
 }
 const eventEnd = e => new Date(`${e.endDate || e.date}T${e.end || e.start || '23:59'}:00`);
-const isLate = (e, C) => !e.done && !e.info && C[catOf(e, C)].count && eventEnd(e) < new Date();
+const isLate = (e, C) => !e.done && !e.skip && !e.info && C[catOf(e, C)].count && eventEnd(e) < new Date();
 const evSort = (a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || ''));
 const events = () => [...all('event'), ...gEvents()];
 const eventsOn = d => events().filter(e => e.date === d).sort(evSort);
@@ -956,6 +1010,96 @@ function overdue() {
   return out.sort((a, b) => a.when.localeCompare(b.when));
 }
 const followDue = j => ['applied', 'interview'].includes(j.status) && isDay(j.followup) && j.followup <= ymd();
+
+/* ---------- acting on what is overdue ---------- */
+const LATE = { today: 'Today', tomorrow: 'Tomorrow', skip: 'Skip' };
+const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), toTime = n => pad(Math.floor(n / 60)) + ':' + pad(n % 60);
+const nowMin = () => toMin(hm());
+const span = e => [toMin(e.start), e.end ? toMin(e.end) : toMin(e.start) + 60];
+const busyToday = () => eventsOn(ymd()).filter(e => e.start && !e.info && !e.skip).map(span);
+const thing = o => o.kind === 'event' && o.id.startsWith('g:') ? gFind(o.id) : get(o.id)?.data;
+function lateChoices(o) {
+  if (o.kind === 'job') return ['tomorrow', 'skip'];   // a follow-up is already for today
+  if (o.kind === 'event' && o.id.startsWith('g:') && !gFind(o.id)?.edit) return ['skip'];
+  return ['today', 'tomorrow', 'skip'];
+}
+/* Where a block moved to today goes: its own time if that is still ahead, else the next free quarter hour.
+   Changes nothing, so it can be tested on its own. `now` is minutes after midnight. */
+function freeTime(e, taken, now) {
+  if (!e.start || toMin(e.end || e.start) > now) return {};
+  const long = e.end ? Math.max(15, toMin(e.end) - toMin(e.start)) : 60, last = 24 * 60 - 1;
+  const first = Math.min(Math.ceil((now + 1) / 15) * 15, 23 * 60 + 45);
+  let at = first;
+  while (at + long <= last) {
+    const hit = taken.filter(([from, to]) => at < to && at + long > from);
+    if (!hit.length) break;
+    at = Math.ceil(Math.max(...hit.map(h => h[1])) / 15) * 15;
+  }
+  if (at + long > last) at = first;   // no room left today
+  return { start: toTime(at), end: toTime(Math.min(at + long, last)) };
+}
+function actLate(o, what, at) {
+  const e = thing(o); if (!e) return;
+  const name = short(o.kind === 'job' ? e.company : e.title);
+  if (what === 'done') return o.kind === 'event' ? tickEvent(o.id, at, `Done: "${name}"`) : o.kind === 'task' ? tickTask(o.id, at) : followedUp(o.id, at);
+  const day = what === 'today' ? ymd() : addDays(ymd(), 1);
+  if (o.kind === 'job') return commit(() => patch(o.id, what === 'skip' ? { followup: '', quiet: true } : { followup: day }), what === 'skip' ? `No more follow-up on ${name}` : `Follow up with ${name} tomorrow`);
+  if (o.kind === 'task') return commit(() => patch(o.id, { due: what === 'skip' ? '' : day }), what === 'skip' ? `"${name}" has no date now` : `"${name}" is due ${what}`);
+  if (what === 'skip') return commit(() => o.id.startsWith('g:') ? gMark(e, { skip: true }) : patch(o.id, { skip: true }), `Skipped "${name}"`);
+  const time = what === 'today' ? freeTime(e, busyToday(), nowMin()) : {}, msg = `Moved to ${what}${time.start ? ' ' + time.start : ''}`;
+  if (o.id.startsWith('g:')) return gMove(o.id, day, { time, msg });
+  commit(() => patch(o.id, { date: day, ...time }), msg);
+}
+/* what "Move all to today" would do, without doing it */
+function planAll() {
+  const taken = busyToday(), now = nowMin();
+  return overdue().filter(o => lateChoices(o).includes('today')).map(o => {
+    if (o.kind !== 'event') return { ...o, time: {}, at: '' };
+    const e = thing(o), time = freeTime(e, taken, now), moved = { ...e, ...time };
+    if (moved.start) taken.push(span(moved));
+    return { ...o, time, at: moved.start || '' };
+  });
+}
+async function moveAll(plan) {
+  const t = ymd(), own = plan.filter(o => !o.id.startsWith('g:')), back = [], failed = []; let why = '';
+  const old = own.map(o => { const d = get(o.id).data; return [o.id, o.kind === 'task' ? { due: d.due } : { date: d.date, start: d.start || '', end: d.end || '' }]; });
+  commit(() => { for (const o of own) patch(o.id, o.kind === 'task' ? { due: t } : { date: t, ...o.time }); });
+  for (const o of plan.filter(o => o.id.startsWith('g:'))) {   // Google one at a time, so one refusal stops only that one
+    const e = gFind(o.id); if (!e) continue;
+    const bad = await gMove(o.id, t, { time: o.time, quiet: true });
+    if (bad) { failed.push(short(o.text)); why = bad; } else back.push([o.id, e.date, o.time.start ? { start: e.start, end: e.end } : {}]);
+  }
+  const n = own.length + back.length;
+  toast((n ? `Moved ${n} to today` : 'Nothing was moved') + (failed.length ? `. Not moved: ${failed.join(', ')}. ${why}` : ''), { ms: 12000, undo: n && (async () => {
+    commit(() => { for (const [id, d] of old) patch(id, d); });
+    for (const [id, date, time] of back) await gMove(id, date, { time, back: true });
+  }) });
+}
+const lateRow = (o, plan = '') => `<li data-late="${esc(o.id)}">${checkBtn('late-done', false, (o.kind === 'job' ? 'Followed up: ' : 'Done: ') + o.text)}<div><b title="${esc(o.text)}">${esc(o.text)}</b><p><small>${relDay(o.when)}${plan}</small>${lateChoices(o).map(c => `<button type="button" class="mini" data-act="late" data-do="${c}" aria-label="${LATE[c]}: ${esc(o.text)}">${LATE[c]}</button>`).join('')}</p></div></li>`;
+/* everything overdue in one window; "Move all" shows where each one goes before you press it */
+let lateDraw = null;   // set while that window is open, so every redraw of the page reaches it too
+function lateDialog() {
+  const d = dialog('<div class="dlg"><h2>Overdue</h2><div class="l-body"></div><div class="l-toasts"></div><div class="dlg-f"></div></div>');
+  let shown = '';
+  const draw = () => {
+    const list = overdue(), plan = planAll(), to = new Map(plan.map(p => [p.id, p]));
+    const body = list.length ? `${plan.length ? '<p class="muted small">"Move to today" puts each one where the arrow shows.</p>' : ''}<ul class="latelist">${list.map(o => { const p = to.get(o.id); return lateRow(o, p ? ' → today' + (p.at ? ' ' + p.at : '') : ''); }).join('')}</ul>` : '<p class="muted">Nothing is overdue.</p>';
+    const foot = `<button type="button" class="btn" data-x="ok">Close</button>${plan.length ? `<button type="button" class="btn pri" data-x="all">Move ${plan.length} to today</button>` : ''}`;
+    if (body + foot === shown) return; shown = body + foot;   // leave it alone when nothing changed, so focus stays
+    $('.l-body', d).innerHTML = body; $('.dlg-f', d).innerHTML = foot;
+  };
+  lateDraw = draw;
+  d.addEventListener('close', () => { if (lateDraw === draw) lateDraw = null; $$('.toast', d).forEach(t => $('#toasts').append(t)); });   // so Undo is still there
+  d.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.x === 'ok') return d.close();
+    if (b.dataset.x === 'all') { const plan = planAll(); d.close(); return moveAll(plan); }
+    const row = b.closest('[data-late]');
+    if (row) { const o = overdue().find(x => x.id === row.dataset.late); if (o) actLate(o, b.dataset.do || 'done', b.getBoundingClientRect()); }
+    draw();
+  });
+  draw();
+}
 function topTasks() {
   const t = ymd(), open = all('task').filter(k => !k.done);
   const score = k => (k.star ? 0 : 2) + (isDay(k.due) && k.due <= t ? 0 : 1);
@@ -999,14 +1143,16 @@ function weekDays() { return Array.from({ length: 7 }, (_, i) => addDays(weekSta
 function blockHtml(e, C) {
   if (e.info) return `<p class="info-day">${esc(e.title)}</p>`;
   const late = isLate(e, C), c = catOf(e, C);
-  return `<article class="block c-${c} ${e.done ? 'done' : ''} ${late ? 'late' : ''}" data-id="${esc(e.id)}" ${e.g && !e.edit ? '' : 'data-drag="event"'}>
+  const skipped = e.skip && !e.done;
+  return `<article class="block c-${c} ${e.done ? 'done' : ''} ${late ? 'late' : ''} ${skipped ? 'skipped' : ''}" data-id="${esc(e.id)}" ${e.g && !e.edit ? '' : 'data-drag="event"'}>
     ${checkBtn('done-event', e.done, 'Done: ' + e.title)}
-    <button class="block-main" data-act="edit" data-kind="event" data-dragok><span class="t"><i class="dot"></i><span class="sr">${esc(C[c].name)}</span>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}${e.start && e.end ? '–' + esc(e.end) : ''}${late ? ' · overdue' : ''}</span><b>${esc(e.title)}</b></button>
+    <button class="block-main" data-act="edit" data-kind="event" data-dragok><span class="t"><i class="dot"></i><span class="sr">${esc(C[c].name)}</span>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}${e.start && e.end ? '–' + esc(e.end) : ''}${late ? ' · overdue' : skipped ? ' · skipped' : ''}</span><b>${esc(e.title)}</b></button>
     ${e.g && !e.edit ? '' : tools('event', e.title, true)}</article>`;
 }
 function weekCard() {
-  const C = cats(), t = ymd();
-  return `<div class="week">${weekDays().map(d => {
+  const C = cats(), t = ymd(), days = weekDays();
+  const cols = days.includes(t) ? ` style="--wk:${days.map(d => `minmax(0,${d === t ? 1.5 : 1}fr)`).join(' ')}"` : '';   // today gets more room
+  return `<div class="week"${cols}>${days.map(d => {
     const m = get('mood-' + d)?.data;
     return `<section class="dayc ${d === t ? 'today' : ''}" data-dropon="event" data-to="${d}">
       <div class="dayh"><div><span>${d === t ? 'Today' : fmt(d, { weekday: 'short' })}</span><strong>${toDate(d).getDate()}</strong></div>
@@ -1025,7 +1171,7 @@ function weekActions() {
     <button class="ib" data-act="week" data-n="7" aria-label="Next week">${ic('right')}</button></span>${gButton()}${add('event', 'Block')}`;
 }
 function progressCard() {
-  const C = cats(), days = weekDays(), evs = events().filter(e => !e.cont && !e.info && days.includes(e.date));
+  const C = cats(), days = weekDays(), evs = events().filter(e => !e.cont && !e.info && !e.skip && days.includes(e.date));
   const by = k => evs.filter(e => catOf(e, C) === k), counted = evs.filter(e => C[catOf(e, C)].count);
   const done = counted.filter(e => e.done).length, late = counted.filter(e => isLate(e, C)).length, pct = counted.length ? done / counted.length : 0;
   if (!evs.length) return empty('Nothing planned in this week yet. Add blocks to the calendar, and planned vs done shows up here.');
@@ -1037,7 +1183,7 @@ function progressCard() {
 function taskHtml(k) {
   const late = !k.done && isDay(k.due) && k.due < ymd();
   return `<div class="li ${k.done ? 'done' : ''}" data-id="${esc(k.id)}" ${k.done ? '' : 'data-drag="task"'}>${checkBtn('done-task', k.done, 'Done: ' + k.title)}
-    <div class="main"><b>${esc(k.title)}</b>${isDay(k.due) ? `<small class="${late ? 'hot' : ''}">${late ? 'Overdue, was due' : 'Due'} ${relDay(k.due)}</small>` : ''}</div>
+    <button type="button" class="main" data-act="edit" data-kind="task" data-dragok title="Change"><b>${esc(k.title)}</b>${isDay(k.due) ? `<small class="${late ? 'hot' : ''}">${late ? 'Overdue, was due' : 'Due'} ${relDay(k.due)}</small>` : ''}</button>
     ${tools('task', k.title)}<button class="ib star ${k.star ? 'on' : ''}" data-act="star" aria-pressed="${!!k.star}" title="Top task" aria-label="Top task: ${esc(k.title)}">${ic('star')}</button></div>`;
 }
 function tasksCard() {
@@ -1207,7 +1353,7 @@ function gBlocks(e) {
 function gEvents() {
   const g = gMine(); if (!g?.connected) return [];
   const on = gChoice().on || {}, off = new Set((g.calendars || []).filter(c => !(on[c.id] ?? c.on)).map(c => c.id));
-  return Object.values(g.weeks || {}).flat().filter(e => !off.has(e.cal)).map(e => { const m = get(gKey(e.g))?.data; const info = gInfo(e.cal); return { ...e, info, done: !info && !!m?.done, cat: m?.cat || '' }; });
+  return Object.values(g.weeks || {}).flat().filter(e => !off.has(e.cal)).map(e => { const m = get(gKey(e.g))?.data; const info = gInfo(e.cal); return { ...e, info, done: !info && !!m?.done, skip: !info && !!m?.skip, cat: m?.cat || '' }; });
 }
 const gInfo = cal => /#(holiday|weeknum|contacts)@group\.v\.calendar\.google\.com$/.test(cal);   // holidays, week numbers, birthdays: labels, nothing to do
 const gFind = id => gEvents().find(e => e.id === id && !e.cont) || gEvents().find(e => e.id === id);
@@ -1307,9 +1453,10 @@ function gEdit(id) {
   const plain = t => new DOMParser().parseFromString(String(t).replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent.trim();
   const why = e.edit ? (e.rep ? 'This block repeats. Changes here only affect this one.' : '') : e.guests ? 'Other people are part of this one, so change it in Google Calendar.' : 'This one can only be changed in Google Calendar.';
   const info = `<p class="muted small">${e.edit ? '' : `<b style="color:var(--ink)">${esc(day)}</b>, ${esc(time)}<br>`}${e.place ? esc(e.place) + '<br>' : ''}Calendar: ${esc(name)}${why ? '<br>' + why : ''}${url ? `<br><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in Google Calendar</a>` : ''}</p>${!e.edit && e.notes ? `<p class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto">${esc(plain(e.notes))}</p>` : ''}`;
-  const fields = FORM.event.fields().filter(f => e.edit ? f.k !== 'notes' || !e.long : ['cat', 'done'].includes(f.k));
+  const fields = [...FORM.event.fields(), ...(e.skip ? [SKIP_FIELD] : [])].filter(f => e.edit ? f.k !== 'notes' || !e.long : ['cat', 'done', 'skip'].includes(f.k));
   form({ title: e.edit ? 'Edit block' : e.title, info, fields, values: e, onDelete: e.edit ? () => gDelete(id) : null, onSave: v => {
-    const mark = () => { if (v.done !== e.done || v.cat !== e.cat) commit(() => gMark({ ...e, ...(e.edit ? { title: v.title, date: v.date } : {}) }, { done: v.done, cat: v.cat })); else render(); };
+    const skip = !!e.skip && !!v.skip && !v.done && (!v.date || v.date === e.date);   // ticking or moving it ends the skip
+    const mark = () => { if (v.done !== e.done || v.cat !== e.cat || skip !== !!e.skip) commit(() => gMark({ ...e, ...(e.edit ? { title: v.title, date: v.date } : {}) }, { done: v.done, cat: v.cat, skip })); else render(); };
     if (!e.edit) return mark();
     const bad = FORM.event.check(v); if (bad) return bad;
     const send = {}; if (v.title !== e.title) send.title = v.title; if (v.notes != null && v.notes !== e.notes.trim()) send.notes = v.notes;
@@ -1318,12 +1465,18 @@ function gEdit(id) {
     return gcall('save', { cal: e.cal, id: e.g, ...send }).then(r => { gTook(r.event); mark(); if (send.when && !weekDays().includes(v.date)) { weekStart = monday(v.date); render(); gLoad(); } }, gFail);
   } });
 }
-async function gMove(id, to, back) {
-  const e = gFind(id); if (!e || !e.edit || e.date === to) return render();
-  const was = structuredClone(gc.weeks), n = Math.round((toDate(to) - toDate(e.date)) / 864e5), shift = d => addDays(d, n); gEdits++;
-  gDrop(id); gPlace({ ...e, date: to, endDate: shift(e.endDate) }); render();   // show it at once, and put it back if Google says no
-  try { gTook((await gcall('save', { cal: e.cal, id: e.g, when: gWhen({ ...e, date: to }) })).event); redraw(); if (!back) toast(`Moved to ${fmt(to, { weekday: 'long' })}`, { undo: () => gMove(id, e.date, true) }); }
-  catch (x) { gEdits++; if (gOn()) gc.weeks = was; const m = gFail(x); redraw(); toast(m); }
+/* Moves a Google block to another day, and to a new time if one is given. Gives back '' or why it failed. */
+async function gMove(id, to, { back, time = {}, msg, quiet } = {}) {
+  const e = gFind(id); if (!e || !e.edit || (e.date === to && !time.start)) return render();
+  const was = structuredClone(gc.weeks), n = Math.round((toDate(to) - toDate(e.date)) / 864e5), next = { ...e, date: to, endDate: addDays(e.endDate, n), ...time }; gEdits++;
+  gDrop(id); gPlace(next); render();   // show it at once, and put it back if Google says no
+  try {
+    gTook((await gcall('save', { cal: e.cal, id: e.g, when: gWhen(next) })).event);
+    if (e.skip && !back) commit(() => gMark(next, { skip: false }));
+    redraw();
+    if (!back && !quiet) toast(msg || `Moved to ${fmt(to, { weekday: 'long' })}`, { undo: () => gMove(id, e.date, { back: true, time: time.start ? { start: e.start, end: e.end } : {} }) });
+    return '';
+  } catch (x) { gEdits++; if (gOn()) gc.weeks = was; const m = gFail(x); redraw(); if (!quiet) toast(m); return m; }
 }
 function gDelete(id) {
   const e = gFind(id); if (!e || !e.edit) return;
@@ -1891,8 +2044,9 @@ function spPlay(el) {
 const PAGES = {
   week: { t: 'This Week', n: 'This Week', cards: () => [
     card('cal', `Week ${weekNo(weekStart)}, ${shortDate(weekStart)} to ${shortDate(addDays(weekStart, 6))}`, 'full', weekCard, weekActions),
+    card('tasks', 'Tasks', 's4', tasksCard),
     card('prog', 'Planned vs done', 's4', progressCard, () => `<button class="ib quiet" data-act="cats" title="Sorting and keywords" aria-label="Sorting and keywords">${ic('gear')}</button>`),
-    card('tasks', 'Tasks', 's4', tasksCard), card('log', 'What I have done', 's4', logCard)] },
+    card('log', 'What I have done', 's4', logCard)] },
   quest: { t: 'QuestFit', n: 'QuestFit', sub: () => qfStatus(), cards: () => qfCards() },
   projects: { t: 'Projects', n: 'Projects', sub: () => { const l = all('project'), c = s => l.filter(p => p.status === s).length; return `${c('active')} active, ${c('standby')} on standby, ${c('finished')} finished`; }, cards: () => [
     card('board', 'All projects', 'full', () => board('project', PSTAT, projectHtml, { active: 'What are you working on now?', standby: 'Paused projects go here', finished: 'Drag finished projects here' }), () => add('project', 'Project'))] },
@@ -1929,13 +2083,13 @@ function briefing() {
   const t = ymd(), today = eventsOn(t), ev = today.filter(e => !e.info), info = today.filter(e => e.info), top = topTasks(), late = overdue(), hide = `<button class="ib" data-act="brief" title="Hide briefing" aria-label="Hide briefing">${ic('eyeoff')}</button>`;
   if (page !== 'week') {
     const next = ev.find(e => !e.done && eventEnd(e) > new Date());
-    return `<section class="brief slim glass" aria-label="Daily briefing"><span><b>${fmt(t, { weekday: 'long' })}</b></span><span>${next ? `Next: <b>${esc(next.title)}</b> ${esc(next.start || '')}` : ev.length ? 'No more blocks today' : 'No blocks today'}</span>${top[0] ? `<span>Top task: <b>${esc(top[0].title)}</b></span>` : ''}${late.length ? `<span class="hot">${ic('alert')}${late.length} overdue</span>` : ''}${hide}</section>`;
+    return `<section class="brief slim glass" aria-label="Daily briefing"><span><b>${fmt(t, { weekday: 'long' })}</b></span><span>${next ? `Next: <b>${esc(next.title)}</b> ${esc(next.start || '')}` : ev.length ? 'No more blocks today' : 'No blocks today'}</span>${top[0] ? `<span>Top task: <b>${esc(top[0].title)}</b></span>` : ''}${late.length ? `<button type="button" class="hot" data-act="late-all">${ic('alert')}${late.length} overdue</button>` : ''}${hide}</section>`;
   }
   const more = (l, n) => l.length > n ? `<li class="none">and ${l.length - n} more</li>` : '';
   return `<section class="brief glass" aria-label="Daily briefing"><div>${hide}<div class="label">Daily briefing</div><div class="day-num">${fmt(t, { day: 'numeric' })}</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { month: 'long' })}</div>${info.length ? `<p class="muted small" style="margin:6px 0 0">${info.map(e => esc(e.title)).join(', ')}</p>` : ''}</div>
-    <div class="tone t-cream"><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : ''}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b></li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
+    <div class="tone t-cream"><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : e.skip ? 'skip' : ''}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b></li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
     <div><div class="label">Top tasks</div><ul>${top.map(k => `<li><b title="${esc(k.title)}">${esc(k.title)}</b>${isDay(k.due) ? `<small>${relDay(k.due)}</small>` : ''}</li>`).join('') || '<li class="none">Star a task to see it here</li>'}</ul></div>
-    <div class="${late.length ? 'late tone t-coral' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div>${late.length ? `<div class="big">${late.length}</div>` : ''}<ul>${late.slice(0, 3).map(o => `<li><b title="${esc(o.text)}">${esc(o.text)}</b><small>${relDay(o.when)}</small></li>`).join('') || '<li class="none">Nothing overdue</li>'}${more(late, 3)}</ul></div></section>`;
+    <div class="${late.length ? 'late tone t-coral' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div>${late.length ? `<b class="count">${late.length}</b><ul class="latelist">${late.slice(0, 3).map(o => lateRow(o)).join('')}</ul><p class="late-f"><button type="button" class="mini" data-act="late-all">Move all to today</button>${late.length > 3 ? `<button type="button" class="mini" data-act="late-all">Show all ${late.length}</button>` : ''}</p>` : '<ul><li class="none">Nothing overdue</li></ul>'}</div></section>`;
 }
 
 /* ---------- motion ----------
@@ -2149,6 +2303,7 @@ function render() {
   drawTimer(); sig = signature(); if (page === 'spotify') spAfter();
   if (before) glide(before);
   dropped = null;
+  lateDraw?.();
 }
 function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page; page = p; if (p === 'quest') qfLoad(); if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) { scrollTo(0, 0); enter(); } }
 addEventListener('popstate', () => { const was = page; page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; render(); if (page !== was) enter(); if (page === 'quest') qfLoad(); });
@@ -2160,7 +2315,8 @@ function toast(msg, { undo, ms = 7000 } = {}) {
   const t = document.createElement('div'); t.className = 'toast';
   const s = document.createElement('span'); s.textContent = msg; t.append(s);
   if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { t.remove(); undo(); }; t.append(b); }
-  $('#toasts').append(t); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
+  const box = $('dialog[open] .l-toasts') || $('#toasts');   // behind an open window a message could not be pressed
+  box.append(t); while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => { fadeAway(t); t.remove(); }, ms);
 }
 function dialog(html, cls = 'div') {
@@ -2180,6 +2336,8 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
     const inp = f.type === 'textarea' ? `<textarea id="${id}" maxlength="20000" ${req} placeholder="${esc(f.ph || '')}" ${f.rows ? `rows="${f.rows}"` : ''}>${esc(v)}</textarea>`
       : f.type === 'select' ? `<select id="${id}">${Object.entries(f.opts).map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`
       : `<input id="${id}" type="${f.type === 'money' ? 'text' : f.type || 'text'}" ${f.type === 'money' ? 'inputmode="decimal"' : ''} ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} value="${esc(f.type === 'money' ? moneyInput(v === '' ? null : v) : v)}" ${req} placeholder="${esc(f.ph || '')}" maxlength="${f.len || 300}" autocomplete="off">`;
+    if (f.quick) { const t = ymd(), days = [['Today', t], ['Tomorrow', addDays(t, 1)], ['Next week', addDays(monday(t), 7)], ['No date', '']];
+      return `<div class="f ${f.half ? 'half' : ''}"><label class="fq"><span>${f.label}</span>${inp}</label><div class="qd">${days.map(([n, day]) => `<button type="button" class="mini" data-q="${day}" data-for="${id}">${n}</button>`).join('')}</div></div>`; }
     return `<label class="f ${f.half ? 'half' : ''}"><span>${f.label}</span>${inp}</label>`; };
   const d = dialog(`<form novalidate><h2>${esc(title)}</h2>${info}<div class="fields">${fields.map(html).join('')}</div><p class="err" role="alert" hidden></p><div class="dlg-f">${onDelete ? `<button type="button" class="btn danger" data-x="del">${ic('trash')}Delete</button>` : ''}<button type="button" class="btn" data-x="no">Cancel</button><button class="btn pri">${save}</button></div></form>`);
   const F = $('form', d), err = m => { const e = $('.err', d); e.textContent = m; e.hidden = !m; };
@@ -2187,6 +2345,7 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
     const b = e.target.closest('button'); if (!b) return;
     if ('toggle' in b.dataset) { b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); d.dirty = true; }
     if (b.dataset.pick) { const p = b.parentElement; p.dataset.v = b.dataset.pick; $$('button', p).forEach(x => x.setAttribute('aria-checked', x === b)); d.dirty = true; }
+    if (b.dataset.q != null) { $('#' + b.dataset.for, d).value = b.dataset.q; d.dirty = true; }
     if (b.dataset.x === 'no') d.close(); if (b.dataset.x === 'del') { d.close(); onDelete(); }
   });
   F.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); F.requestSubmit(); } });
@@ -2207,12 +2366,39 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
   const first = $('input,textarea', F); if (first && matchMedia('(hover:hover)').matches) first.focus();
 }
 let menuEl = null;
+function place(m, anchor) {   // under the button it belongs to, or above when there is no room
+  document.body.append(m); const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = clamp(r.right - w, 8, innerWidth - w - 8) + 'px'; m.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+}
+/* Check in without a window: tap a face, tap the energy, and it is saved. */
+function moodPop(anchor, d) {
+  closeMenu();
+  const old = get('mood-' + d)?.data, pick = { mood: old?.mood || 0, energy: old?.energy || 0 };
+  const m = menuEl = document.createElement('div'); m.className = 'menu moodpop'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Check in');
+  const row = (k, label, names, icon) => `<div class="label">${label}</div><div class="pick" role="radiogroup" aria-label="${k}" data-k="${k}">${names.map((n, i) => `<button type="button" role="radio" aria-checked="${pick[k] === i + 1}" data-v="${i + 1}">${icon(i + 1)}${n}</button>`).join('')}</div>`;
+  m.innerHTML = row('mood', d === ymd() ? 'How is today?' : 'How was ' + fmt(d, { weekday: 'long' }) + '?', MOODS, face) + row('energy', 'Energy', ENERGY, energyBars) + `<button type="button" class="more">${old ? 'Note or delete' : 'Add a note'}</button>`;
+  place(m, anchor);
+  m.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('more')) { closeMenu(); return moodForm(d, pick); }
+    const group = b.parentElement, k = group.dataset.k; pick[k] = +b.dataset.v; $$('button', group).forEach(x => x.setAttribute('aria-checked', x === b));
+    if (!pick.mood || !pick.energy) return;
+    commit(() => put('mood', { ...(get('mood-' + d)?.data || {}), ...pick, date: d }, 'mood-' + d));
+    if (!old || k === 'energy') closeMenu();   // changing only the face leaves it open for the energy too
+  });
+  m.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); anchor.focus(); } });
+  $('button', m).focus({ preventScroll: true });
+}
+function moodForm(d, start = {}) {
+  const old = get('mood-' + d);
+  form({ title: d === ymd() ? 'How is today?' : 'How was ' + fmt(d, { weekday: 'long' }) + '?', values: { ...old?.data, ...Object.fromEntries(Object.entries(start).filter(([, v]) => v)) }, fields: [{ k: 'mood', label: 'Mood', type: 'pick', opts: MOODS, icon: face }, { k: 'energy', label: 'Energy', type: 'pick', opts: ENERGY, icon: n => energyBars(n).replace('class="bars"', 'class="bars" style="margin:0"') }, { k: 'note', label: 'Note (optional)' }],
+    onSave: v => commit(() => put('mood', { ...v, date: d }, 'mood-' + d)), onDelete: old ? () => commit(() => del('mood-' + d), 'Check-in deleted') : null });
+}
 function closeMenu() { if (menuEl) { fadeAway(menuEl); menuEl.remove(); menuEl = null; } }
 function menu(anchor, title, list) {
   closeMenu(); const m = menuEl = document.createElement('div'); m.className = 'menu'; m.setAttribute('role', 'menu');
   m.innerHTML = (title ? `<div class="label">${esc(title)}</div>` : '') + list.map((x, i) => `<button role="menuitem" data-i="${i}">${x.icon ? ic(x.icon) : ''}${esc(x.text)}</button>`).join('');
-  document.body.append(m); const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
-  m.style.left = clamp(r.right - w, 8, innerWidth - w - 8) + 'px'; m.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+  place(m, anchor);
   m.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { closeMenu(); list[b.dataset.i].do(); } });
   m.addEventListener('keydown', e => { const b = $$('button', m), i = b.indexOf(document.activeElement); if (e.key === 'ArrowDown') { e.preventDefault(); b[(i + 1) % b.length].focus(); } if (e.key === 'ArrowUp') { e.preventDefault(); b[(i - 1 + b.length) % b.length].focus(); } if (e.key === 'Escape') { closeMenu(); anchor.focus(); } });
   $('button', m)?.focus({ preventScroll: true });
@@ -2224,14 +2410,16 @@ addEventListener('scroll', closeMenu, { passive: true });
    What you can add and edit
    ============================================================ */
 const catOpts = () => ({ '': 'Automatic, from the title', ...Object.fromEntries(Object.entries(cats()).map(([k, v]) => [k, v.name])) });
+const SKIP_FIELD = { k: 'skip', label: 'Skipped (does not count)', type: 'toggle' };
 const FORM = {
   event: { name: 'block', label: 'title', fields: () => [{ k: 'title', label: 'Title', req: 1, ph: 'Job: application #3' }, { k: 'date', label: 'Day', type: 'date', req: 1 }, { k: 'start', label: 'Start', type: 'time', half: 1 }, { k: 'end', label: 'End', type: 'time', half: 1 }, { k: 'cat', label: 'Type', type: 'select', opts: catOpts() }, { k: 'notes', label: 'Notes', type: 'textarea' }, { k: 'done', label: 'Done', type: 'toggle' }],
-    check: v => v.end && !v.start ? 'Add a start time too.' : v.start && v.end && v.end <= v.start ? 'The end must be after the start.' : '' },
-  task: { name: 'task', label: 'title', fields: () => [{ k: 'title', label: 'Task', req: 1 }, { k: 'due', label: 'Due', type: 'date' }, { k: 'star', label: 'Top task', type: 'toggle' }, { k: 'done', label: 'Done', type: 'toggle' }],
+    check: v => v.end && !v.start ? 'Add a start time too.' : v.start && v.end && v.end <= v.start ? 'The end must be after the start.' : '',
+    fix: (v, old) => old.skip && (v.done || v.date !== old.date) ? { ...v, skip: false } : v },
+  task: { name: 'task', label: 'title', fields: () => [{ k: 'title', label: 'Task', req: 1 }, { k: 'due', label: 'Due', type: 'date', quick: 1 }, { k: 'star', label: 'Top task', type: 'toggle' }, { k: 'done', label: 'Done', type: 'toggle' }],
     fix: (v, old) => ({ ...v, doneAt: v.done ? old.doneAt || stamp() : null }) },
   project: { name: 'project', label: 'name', fields: () => [{ k: 'name', label: 'Name', req: 1 }, { k: 'status', label: 'Status', type: 'select', opts: PSTAT, half: 1 }, { k: 'deadline', label: 'Deadline', type: 'date', half: 1 }, { k: 'next', label: 'Next step' }, { k: 'notes', label: 'Notes', type: 'textarea' }] },
   job: { name: 'job', label: 'company', fields: () => [{ k: 'company', label: 'Company', req: 1, half: 1 }, { k: 'role', label: 'Role', half: 1 }, { k: 'status', label: 'Status', type: 'select', opts: JSTAT, half: 1 }, { k: 'deadline', label: 'Application deadline', type: 'date', half: 1 }, { k: 'applied', label: 'Sent on', type: 'date', half: 1 }, { k: 'followup', label: 'Follow up on', type: 'date', half: 1 }, { k: 'interview', label: 'Interview', type: 'datetime-local', half: 1 }, { k: 'cv', label: 'CV version', ph: 'Sales or IT', half: 1 }, { k: 'contact', label: 'Contact person', ph: 'Name, phone or email' }, { k: 'link', label: 'Link to the job ad' }, { k: 'notes', label: 'Notes', type: 'textarea' }],
-    check: v => v.link && !safeUrl(v.link) ? 'The link does not look like a web address.' : '', fix: v => jobDates(v) },
+    check: v => v.link && !safeUrl(v.link) ? 'The link does not look like a web address.' : '', fix: (v, old) => jobDates({ ...v, quiet: !v.followup && !!old.quiet }) },
   session: { name: 'session', label: 'label', fields: () => [{ k: 'label', label: 'What you worked on' }, { k: 'minutes', label: 'Minutes', type: 'number', min: 1, max: 600, half: 1 }, { k: 'date', label: 'Day', type: 'date', req: 1, half: 1 }] },
   folder: { name: 'folder', label: 'name', fields: () => [{ k: 'name', label: 'Folder name', req: 1, len: 60 }] },
   note: { name: 'note', label: 'text', fields: () => [{ k: 'text', label: 'Note', type: 'textarea', req: 1, rows: 10 }, { k: 'folder', label: 'Folder', type: 'select', opts: { '': 'Unsorted', ...Object.fromEntries(folders().map(f => [f.id, f.name])) } }, { k: 'pin', label: 'Pin to the top', type: 'toggle' }] },
@@ -2239,7 +2427,7 @@ const FORM = {
 };
 const stamp = () => ymd() + 'T' + hm();
 /* A sent application gets a sent date and a follow-up a week later, if you did not set them. */
-function jobDates(v) { if (v.status === 'applied') { if (!v.applied) v.applied = ymd(); if (!v.followup) v.followup = addDays(v.applied, 7); } return v; }
+function jobDates(v) { if (v.status === 'applied') { if (!v.applied) v.applied = ymd(); if (!v.followup && !v.quiet) v.followup = addDays(v.applied, 7); } return v; }
 const short = s => { s = String(s || '').split('\n')[0]; return s.length > 40 ? s.slice(0, 39) + '…' : s; };
 
 function newItem(kind, def = {}) {
@@ -2260,7 +2448,7 @@ function newItem(kind, def = {}) {
 function editItem(kind, id) {
   if (id?.startsWith('g:')) return gEdit(id);
   const f = FORM[kind], it = get(id); if (!it) return;
-  form({ title: 'Edit ' + f.name, fields: f.fields(), values: it.data, onDelete: () => delItem(kind, id), onSave: v => {
+  form({ title: 'Edit ' + f.name, fields: [...f.fields(), ...(kind === 'event' && it.data.skip ? [SKIP_FIELD] : [])], values: it.data, onDelete: () => delItem(kind, id), onSave: v => {
     const bad = f.check?.(v); if (bad) return bad; if (f.fix) v = f.fix(v, it.data); commit(() => patch(id, v)); } });
 }
 function delItem(kind, id) {
@@ -2271,7 +2459,7 @@ function delItem(kind, id) {
 }
 function moveTo(kind, id, to) {
   if (id.startsWith('g:')) return gMove(id, to);
-  if (kind === 'event') commit(() => patch(id, { date: to }), `Moved to ${fmt(to, { weekday: 'long' })}`);
+  if (kind === 'event') commit(() => patch(id, { date: to, ...(get(id).data.skip && { skip: false }) }), `Moved to ${fmt(to, { weekday: 'long' })}`);
   if (kind === 'note') commit(() => patch(id, { folder: to }), `Moved to ${to ? get(to).data.name : 'Unsorted'}`);
   if (kind === 'project') commit(() => patch(id, { status: to, order: nextOrder(kind) }), `Moved to ${PSTAT[to]}`);
   if (kind === 'job') setJob(id, to, () => patch(id, { order: nextOrder(kind) }));
@@ -2470,8 +2658,11 @@ const ACT = {
     const opts = k === 'event' ? weekDays().filter(x => x !== d.date).map(x => [x, fmt(x, { weekday: 'long', day: 'numeric' })]) : k === 'note' ? [['', 'Unsorted'], ...folders().map(f => [f.id, f.name])].filter(o => o[0] !== noteFolder(d)) : Object.entries(k === 'project' ? PSTAT : JSTAT).filter(o => o[0] !== d.status);
     if (!opts.length) return toast('Create a folder first, then you can move notes into it.');
     menu(el, 'Move to', opts.map(o => ({ text: o[1], do: () => moveTo(k, id, o[0]) }))); },
-  'done-event': el => { const id = idOf(el), g = id.startsWith('g:') && gFind(id), on = !(g ? g.done : get(id).data.done), at = el.getBoundingClientRect(); commit(() => g ? gMark(g, { done: on }) : patch(id, { done: on })); if (on) cheer(at, id); },
-  'done-task': el => { const i = get(idOf(el)), on = !i.data.done, at = el.getBoundingClientRect(); commit(() => patch(i.id, { done: on, doneAt: on ? stamp() : null }), on ? `Done: "${short(i.data.title)}"` : ''); if (on) cheer(at, i.id); },
+  'done-event': el => tickEvent(idOf(el), el.getBoundingClientRect()),
+  'done-task': el => tickTask(idOf(el), el.getBoundingClientRect()),
+  late: el => { const id = el.closest('[data-late]').dataset.late, o = overdue().find(x => x.id === id); if (o) actLate(o, el.dataset.do || 'done', el.getBoundingClientRect()); },
+  'late-done': el => ACT.late(el),
+  'late-all': () => lateDialog(),
   star: el => { const i = get(idOf(el)); commit(() => patch(i.id, { star: !i.data.star })); },
   'show-done': () => { ui.showDone = !ui.showDone; saveUi(); render(); },
   week: el => { const n = +el.dataset.n; weekStart = n ? addDays(weekStart, n) : monday(ymd()); render(); gLoad(); },
@@ -2487,11 +2678,9 @@ const ACT = {
   'so-connect': () => soConnect(), 'so-favs': () => soFavs(), 'so-start': el => soStart(+el.dataset.i), 'so-speaker': el => { SO.pick = el.dataset.v; spPaint(); },
   'sp-connect': () => spConnect().catch(e => toast(spProblem(e))), 'sp-client': () => spClientForm(),
   'sp-copy': () => navigator.clipboard.writeText(gPage()).then(() => toast('Address copied', { ms: 2500 }), () => toast('Could not copy. Mark the address and copy it yourself.')),
-  mood: el => { const d = el.dataset.date, old = get('mood-' + d);
-    form({ title: d === ymd() ? 'How is today?' : 'How was ' + fmt(d, { weekday: 'long' }) + '?', values: old?.data || {}, fields: [{ k: 'mood', label: 'Mood', type: 'pick', opts: MOODS, icon: face }, { k: 'energy', label: 'Energy', type: 'pick', opts: ENERGY, icon: n => energyBars(n).replace('class="bars"', 'class="bars" style="margin:0"') }, { k: 'note', label: 'Note (optional)' }],
-      onSave: v => commit(() => put('mood', { ...v, date: d }, 'mood-' + d)), onDelete: old ? () => commit(() => del('mood-' + d), 'Check-in deleted') : null }); },
+  mood: el => moodPop(el, el.dataset.date),
   goal: () => form({ title: 'Weekly goal', values: setting('jobs', { goal: 4 }), fields: [{ k: 'goal', label: 'Applications per week', type: 'number', min: 1, max: 100 }], onSave: v => commit(() => setSetting('jobs', v)) }),
-  followed: el => { const i = get(idOf(el)), at = el.getBoundingClientRect(); burst(at); commit(() => patch(i.id, { followup: addDays(ymd(), 7) }), `Next follow-up with ${short(i.data.company)} in 7 days`); },
+  followed: el => followedUp(idOf(el), el.getBoundingClientRect()),
   folder: el => { ui.folder = idOf(el); search = ''; saveUi(); render(); },
   sound: () => commit(() => setSetting('focus', { sound: !setting('focus', { sound: true }).sound })),
   't-len': el => setLen(+el.dataset.m),
@@ -2505,6 +2694,20 @@ const ACT = {
   balance: () => { const cur = month === ymd().slice(0, 7), so = net(monthTx(month).filter(x => !cur || x.date <= ymd())), s = startBalance(month);
     form({ title: cur ? 'What do you have right now?' : `What did you have at the end of ${mName(month)}?`, values: { a: s == null ? null : s + so }, fields: [{ k: 'a', label: 'Amount in kr.', type: 'money', req: 1, neg: 1 }], onSave: v => commit(() => setSetting('bal-' + month, { start: v.a - so })) }); }
 };
+/* the three ways something gets finished, used by the cards and by the overdue list */
+function tickEvent(id, at, msg) {
+  const g = id.startsWith('g:') && gFind(id), d = g || get(id)?.data; if (!d) return;
+  const on = !d.done, part = { done: on, ...(on && d.skip && { skip: false }) };
+  commit(() => g ? gMark(g, part) : patch(id, part), on ? msg : ''); if (on) cheer(at, id);
+}
+function tickTask(id, at) {
+  const i = get(id); if (!i) return; const on = !i.data.done;
+  commit(() => patch(id, { done: on, doneAt: on ? stamp() : null }), on ? `Done: "${short(i.data.title)}"` : ''); if (on) cheer(at, id);
+}
+function followedUp(id, at) {
+  const i = get(id); if (!i) return; burst(at);
+  commit(() => patch(id, { followup: addDays(ymd(), 7) }), `Next follow-up with ${short(i.data.company)} in 7 days`);
+}
 let dragJustEnded = 0;
 document.addEventListener('click', e => {
   if (Date.now() - dragJustEnded < 250) { e.preventDefault(); e.stopPropagation(); return; }

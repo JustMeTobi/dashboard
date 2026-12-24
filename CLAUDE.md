@@ -42,6 +42,12 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - `readLine(text, today)` reads English and Danish and changes nothing, so it can be tested alone. A number is only money with `kr`, `dkk` or `,-`.
 - The box always says what it will make, and where, before Enter.
 
+## Overdue and This Week
+- `overdue()` lists it; `actLate` does done, Today, Tomorrow and Skip. Today keeps the block's time if it is still ahead, else takes the next free quarter (`freeTime`, pure).
+- `skip` on an event or `gmark` means it no longer counts. Ticking or moving it ends the skip. A skipped follow-up sets `quiet` on the job, so `jobDates` does not bring it back.
+- The overdue window redraws with the page (`lateDraw`), so a refused Google move does not drop its line.
+- Tasks sit beside the calendar on wide screens only while Tasks is the card right after Week.
+
 ## QuestFit page
 - Read only: only `GET` on `saves` (and `qf_profiles` as a fallback), always filtered to the signed-in user.
 - `questfit-worker.js` loads QuestFit's `/training-app/js/data.js` and `game.js` in a worker, so numbers match the app. A worker has no localStorage, so nothing can be saved. Never call `ensureToday()`.

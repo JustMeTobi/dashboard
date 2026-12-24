@@ -46,6 +46,13 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Personal-tier app: Premium needed, at most 6 accounts (added under User Management), search returns 10 at a time.
 - Spotify is only asked while its page is open. Spotify's player script is loaded only when you press "Play in this window" (not on touch devices). A new host must be added to the `Content-Security-Policy`.
 
+## Sonos (a small test: log in and pause)
+- Spotify refuses every command for a Sonos speaker ("Restricted device"), so this goes through Sonos's own online service.
+- The function `dash-sonos` holds the Sonos login and does every Sonos call, like `dash-google`; deployed with `verify_jwt: false`. Table `dash_sonos`: RLS, no policies, owner's row added by hand.
+- Secrets in Supabase: `SONOS_CLIENT_ID`, `SONOS_CLIENT_SECRET`, typed in by the owner. The redirect URL in the Sonos integration is the dashboard's own; a `state` starting with `so-` marks a Sonos return.
+- Sonos's terms forbid controlling speakers over the home network, and ask for credit wherever its song data is shown (none is shown yet).
+- Whether pause works on music started from Spotify has to be tried on the real speaker before anything more is built.
+
 ## Sync and hosting
 - Live on GitHub Pages from `main` in `JustMeTobi/dashboard` (public).
 - Table `dash_items` in the same Supabase project as QuestFit (`supabase/dash_items.sql`). Newest `updated_at` wins; deletes are rows with `deleted_at`.

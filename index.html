@@ -607,7 +607,7 @@ let weekStart = monday(ymd()), month = ymd().slice(0, 7), search = '';
    This device always keeps its own copy, so everything also works offline.
    ============================================================ */
 const SB = { url: 'https://dsjlwhpassdlqxpacdyh.supabase.co', key: 'sb_publishable_YrS3wmYQVaSI9owwg3hDig_PT8sE3iK' };
-const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit', google: 'dash.google', gauth: 'dash.gauth', spotify: 'dash.spotify', spauth: 'dash.spauth' };
+const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit', google: 'dash.google', gauth: 'dash.gauth', spotify: 'dash.spotify', spauth: 'dash.spauth', soauth: 'dash.soauth' };
 const readJson = (k, d = null) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let session = readJson(S.auth), syncState = session ? 'on' : 'off', syncError = '', syncing = false, syncAgain = false, soonT = null;
@@ -1360,10 +1360,73 @@ function spCards() {
   return spPlayerCards();
 }
 
+/* ---------- Sonos (a small test: log in and pause) ----------
+   Spotify will not let other apps control a Sonos speaker, so this asks Sonos itself, through the function "dash-sonos". */
+const soCall = (action, body = {}) => api('/functions/v1/dash-sonos', { method: 'POST', body: { action, ...body } });
+const SO_STATES = { PLAYBACK_STATE_PLAYING: 'Playing', PLAYBACK_STATE_PAUSED: 'Paused', PLAYBACK_STATE_BUFFERING: 'Loading', PLAYBACK_STATE_IDLE: 'Nothing playing' };
+let SO;
+const soReset = () => { SO = { user: session?.user, data: null, error: '', note: '', busy: false, at: 0 }; };
+const soProblem = e => e instanceof TypeError ? 'No connection.' : e.message || 'Sonos could not be reached.';
+function soHtml() {
+  if (!session) return '<p class="muted">Sign in to sync, under Settings, to use Sonos from here.</p>';
+  const d = SO.data, err = SO.error ? `<p class="err" role="alert">${esc(SO.error)}</p>` : '', off = SO.busy ? 'disabled' : '';
+  const again = `<button class="btn sm" data-act="so-check" data-k="so-check" ${off}>Check again</button>`;
+  if (!d) return SO.error ? err + again : empty('Asking Sonos…');
+  if (d.owner === false) return err;
+  if (!d.connected) {
+    if (d.ready) return err + `<p class="muted">Log in to Sonos once, and it works on all your devices.</p><div class="row" style="margin-top:10px"><button class="btn pri" data-act="so-connect" data-k="so-connect">Connect Sonos</button></div>`;
+    return err + `<ol class="steps"><li>Open <a href="https://developer.sonos.com" target="_blank" rel="noopener noreferrer">Sonos's developer page</a>, sign up and make a new <b>control integration</b>.</li>
+      <li>Add this as its redirect URL, including the last slash:<span class="copy"><code>${esc(gPage())}</code><button class="btn sm" data-act="sp-copy">Copy</button></span></li>
+      <li>Put its key and secret into Supabase as <b>SONOS_CLIENT_ID</b> and <b>SONOS_CLIENT_SECRET</b>. Do not paste the secret anywhere else.</li></ol><div class="row">${again}</div>`;
+  }
+  const l = d.speakers || [];
+  return err + (l.length ? `<div class="list">${l.map((g, i) => `<div class="li"><span class="main"><b>${esc(g.name)}</b><small>${esc(SO_STATES[g.state] || 'Unknown')}</small></span><button class="btn sm" data-act="so-pause" data-k="so${i}" data-i="${i}" ${off}>${ic('pause')}Pause</button></div>`).join('')}</div>` : empty('Sonos did not list any speakers.'))
+    + (SO.note ? `<p class="small" role="status" style="margin-top:8px">${esc(SO.note)}</p>` : '')
+    + `<div class="row" style="margin-top:10px">${again}<button class="btn sm" data-act="so-off" data-k="so-off" ${off}>Disconnect Sonos</button></div>`;
+}
+/* one thing at a time; the card says what went wrong */
+async function soRun(fn) {
+  const so = SO; if (!session || so.busy) return;
+  so.busy = true; so.error = ''; so.at = Date.now(); spPaint();
+  try { await fn(so); }
+  catch (e) {
+    so.error = soProblem(e);
+    if (e.code === 'owner') so.data = { owner: false };
+    if (e.code === 'reconnect') so.data = null, so.at = 0;
+  }
+  so.busy = false; if (so === SO) spPaint();
+}
+const soLoad = () => soRun(async so => { so.note = ''; so.data = await soCall('status'); });
+const soPause = i => soRun(async so => {
+  const g = so.data.speakers[i]; so.note = 'Asking Sonos to pause…'; spPaint();
+  try {
+    const r = await soCall('pause', { group: g.id });
+    g.state = r.state || g.state;
+    so.note = r.state === 'PLAYBACK_STATE_PLAYING' ? 'Sonos accepted the pause, but still says it is playing.' : 'Sonos accepted the pause. Did the sound stop?';
+    setTimeout(spRefresh, 500);
+  } catch (e) { so.note = ''; throw e; }
+});
+async function soConnect() {
+  if (!session) return signInDialog();
+  const client = SO.data?.client; if (!client) return soLoad();
+  const state = 'so-' + b64(crypto.getRandomValues(new Uint8Array(24)));
+  writeJson(S.soauth, { state, user: session.user, at: Date.now() });
+  location.href = 'https://api.sonos.com/login/v3/oauth?' + new URLSearchParams({ client_id: client, response_type: 'code', state, scope: 'playback-control-all', redirect_uri: gPage() });
+}
+async function soReturn(q) {
+  const a = readJson(S.soauth); localStorage.removeItem(S.soauth);
+  if (!a || a.state !== q.get('state') || a.user !== session?.user || Date.now() - a.at > 15 * 60000) return toast('That Sonos login has expired. Connect again.');
+  if (q.get('error')) return toast(q.get('error') === 'access_denied' ? 'Sonos was not connected.' : 'Sonos stopped the login: ' + short(q.get('error')));
+  try { await soCall('connect', { code: q.get('code'), redirect: gPage() }); toast('Sonos is connected', { ms: 4000 }); soReset(); soLoad(); }
+  catch (e) { toast(soProblem(e), { ms: 12000 }); }
+}
+const soOff = () => soRun(async so => { await soCall('disconnect'); so.note = ''; so.data = await soCall('status'); toast('Sonos is disconnected.'); });
+
 /* What the page knows right now. Nothing of it is saved. */
 let SPD, spFor = '';
 const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
 spReset();
+soReset();
 const spTime = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${pad(t % 60)}`; };
 const spLink = (x, label) => { const u = x?.external_urls?.spotify && safeUrl(x.external_urls.spotify); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label; };
 const spArt = (images, cls = '') => { const l = images || [], u = (cls ? l[0] : l[l.length - 1])?.url; return u && safeUrl(u) ? `<img class="art ${cls}" src="${esc(u)}" alt="">` : `<span class="art ${cls}">${ic('spotify')}</span>`; };
@@ -1421,6 +1484,7 @@ function spPlayerCards() {
   return [
     card('sp-now', 'Now playing', 's7', () => `<div id="sp-now">${spNowHtml()}</div>`, () => `<button class="ib" data-act="sp-menu" title="Spotify settings" aria-label="Spotify settings">${ic('gear')}</button>`),
     card('sp-dev', 'Play on', 's5', () => `<div id="sp-dev">${spDevHtml()}</div>`),
+    card('so', 'Sonos (test)', 'full', () => `<div id="so">${soHtml()}</div>`),
     card('sp-lists', 'Your playlists', 's5', () => `<div id="sp-lists">${spListHtml()}</div>`),
     card('sp-search', 'Search', 's7', () => `<form class="quick" data-form="sp-search"><input id="sp-q" data-keep type="search" placeholder="Search Spotify" aria-label="Search Spotify" maxlength="200" autocomplete="off"><button class="btn pri">Search</button></form>
       <div class="seg" style="margin-bottom:10px;flex-wrap:wrap">${Object.entries(SP_TYPES).map(([k, n]) => `<button data-act="sp-type" data-v="${k}" aria-pressed="${SPD.type === k}">${n}</button>`).join('')}</div><div id="sp-results">${spResultHtml()}</div>`)];
@@ -1428,7 +1492,7 @@ function spPlayerCards() {
 
 /* change only the part that differs, so a focused button stays focused */
 function spPaint() {
-  for (const [id, make] of [['sp-now', spNowHtml], ['sp-dev', spDevHtml], ['sp-lists', spListHtml], ['sp-results', spResultHtml]]) {
+  for (const [id, make] of [['sp-now', spNowHtml], ['sp-dev', spDevHtml], ['sp-lists', spListHtml], ['sp-results', spResultHtml], ['so', soHtml]]) {
     const el = document.getElementById(id); if (!el) continue;
     const html = make(); if (el._h === html || (id === 'sp-now' && SPD.drag)) continue;
     const a = el.contains(document.activeElement) ? document.activeElement.dataset.k : '', top = $('.scroll', el)?.scrollTop;
@@ -1483,6 +1547,8 @@ async function spSearch(more) {
 /* after the page is drawn: fetch what is missing */
 function spAfter() {
   if (!spOn()) return;
+  if (SO.user !== session?.user) soReset();
+  if (Date.now() - SO.at > 60000) soLoad();   // Sonos is only asked when the page opens or you press something
   const who = sp.user + '|' + sp.at; if (who !== spFor) { spFor = who; spReset(); }
   spBar(); spRefresh();
   if (!SPD.lists && !SPD.listsAsked) { SPD.listsAsked = true; const data = SPD; spGuard(spLists).then(ok => { if (!ok && data === SPD) { data.listsAsked = false; data.listsFailed = true; spPaint(); } }); }
@@ -1800,6 +1866,7 @@ const ACT = {
   'sp-here': () => spHere(), 'sp-play': el => spPlay(el), 'sp-menu': () => spMenu(),
   'sp-type': el => { SPD.type = el.dataset.v; SPD.results = null; SPD.next = 0; $$('[data-act=sp-type]').forEach(b => b.setAttribute('aria-pressed', b === el)); spPaint(); spSearch(); },
   'sp-more': () => spSearch(true), 'sp-more-lists': () => spGuard(spLists),
+  'so-connect': () => soConnect(), 'so-check': () => soLoad(), 'so-pause': el => soPause(+el.dataset.i), 'so-off': () => soOff(),
   'sp-connect': () => spConnect().catch(e => toast(spProblem(e))), 'sp-client': () => spClientForm(),
   'sp-copy': () => navigator.clipboard.writeText(gPage()).then(() => toast('Address copied', { ms: 2500 }), () => toast('Could not copy. Mark the address and copy it yourself.')),
   mood: el => { const d = el.dataset.date, old = get('mood-' + d);
@@ -2018,10 +2085,11 @@ addEventListener('storage', e => {   // changed in another tab
 items = readItems();
 const back = new URLSearchParams(location.search);
 if (location.search) history.replaceState(null, '', location.pathname + location.hash);
-const fromSpotify = back.get('state')?.startsWith('sp-'); if (fromSpotify) history.replaceState(null, '', '#spotify');
+const fromSpotify = back.get('state')?.startsWith('sp-'); const fromSonos = back.get('state')?.startsWith('so-');
+if (fromSpotify || fromSonos) history.replaceState(null, '', '#spotify');
 page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week';
 render(); tick(); sync();
-if (back.has('state') && (back.has('code') || back.has('error'))) (fromSpotify ? spReturn : gReturn)(back);
+if (back.has('state') && (back.has('code') || back.has('error'))) (fromSpotify ? spReturn : fromSonos ? soReturn : gReturn)(back);
 setInterval(() => { if (!document.hidden) sync(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden || unsent().length) sync(); });
 addEventListener('online', sync);

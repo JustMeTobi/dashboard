@@ -181,6 +181,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .bars i{width:4px;border-radius:2px;background:rgba(255,255,255,.2)}
 .bars i.f{background:var(--accent)}
 .block{position:relative;display:flex;gap:9px;padding:9px;border-radius:13px;background:var(--glass-2);border:1px solid var(--line-soft);transition:background .16s,border-color .16s}
+.info-day{margin:0;padding:1px 9px;font-size:12.5px;line-height:1.35;color:var(--ink-2);overflow-wrap:anywhere}
 .block:hover{background:var(--glass-3)}
 .block .check{margin-top:1px;width:20px;height:20px}
 .block-main{flex:1;min-width:0;border-radius:6px}
@@ -326,6 +327,7 @@ dialog h2{font:800 24px/1.15 var(--display);letter-spacing:-.022em}
 .f.tog>span{color:var(--ink);font-size:15px}
 .dlg-f{display:flex;gap:9px;justify-content:flex-end;margin-top:4px;flex-wrap:wrap}
 .dlg-f .danger{margin-right:auto}
+.dlg-f .btn+.danger{margin-right:0}
 .pick{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
 .pick button{display:grid;justify-items:center;gap:5px;padding:10px 2px;border-radius:14px;border:1px solid var(--line);background:var(--glass-2);font-size:12px;color:var(--ink-2)}
 .pick button:hover{background:var(--glass-3)}
@@ -726,7 +728,7 @@ function catOf(ev, C = cats()) {
   return best;
 }
 const eventEnd = e => new Date(`${e.endDate || e.date}T${e.end || e.start || '23:59'}:00`);
-const isLate = (e, C) => !e.done && C[catOf(e, C)].count && eventEnd(e) < new Date();
+const isLate = (e, C) => !e.done && !e.info && C[catOf(e, C)].count && eventEnd(e) < new Date();
 const evSort = (a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || ''));
 const events = () => [...all('event'), ...gEvents()];
 const eventsOn = d => events().filter(e => e.date === d).sort(evSort);
@@ -780,6 +782,7 @@ const energyBars = n => `<span class="bars" aria-hidden="true">${[1, 2, 3, 4, 5]
 /* ---------- 1. This Week ---------- */
 function weekDays() { return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)); }
 function blockHtml(e, C) {
+  if (e.info) return `<p class="info-day">${esc(e.title)}</p>`;
   const late = isLate(e, C), c = catOf(e, C);
   return `<article class="block c-${c} ${e.done ? 'done' : ''} ${late ? 'late' : ''}" data-id="${esc(e.id)}" ${e.g && !e.edit ? '' : 'data-drag="event"'}>
     ${checkBtn('done-event', e.done, 'Done: ' + e.title)}
@@ -807,7 +810,7 @@ function weekActions() {
     <button class="ib" data-act="week" data-n="7" aria-label="Next week">${ic('right')}</button></span>${gButton()}${add('event', 'Block')}`;
 }
 function progressCard() {
-  const C = cats(), days = weekDays(), evs = events().filter(e => !e.cont && days.includes(e.date));
+  const C = cats(), days = weekDays(), evs = events().filter(e => !e.cont && !e.info && days.includes(e.date));
   const by = k => evs.filter(e => catOf(e, C) === k), counted = evs.filter(e => C[catOf(e, C)].count);
   const done = counted.filter(e => e.done).length, late = counted.filter(e => isLate(e, C)).length, pct = counted.length ? done / counted.length : 0;
   if (!evs.length) return empty('Nothing planned in this week yet. Add blocks to the calendar, and planned vs done shows up here.');
@@ -980,7 +983,7 @@ function gKey(id) {   // item ids are at most 100 characters
 function gBlocks(e) {
   const allDay = !!e.start.date, A = allDay ? null : new Date(e.start.dateTime), B = allDay ? null : new Date(e.end.dateTime);
   const first = allDay ? e.start.date : ymd(A), last = allDay ? addDays(e.end.date, -1) : ymd(B), many = last > first;
-  const base = { id: 'g:' + e.cal + '|' + e.id, g: e.id, cal: e.cal, title: e.title, notes: e.notes, long: e.long, place: e.place, link: e.link, rep: e.rep, guests: e.guests, allDay,
+  const base = { id: 'g:' + e.cal + '|' + e.id, g: e.id, cal: e.cal, title: e.title.trim() || '(No title)', notes: e.notes, long: e.long, place: e.place, link: e.link, rep: e.rep, guests: e.guests, allDay,
     start: allDay ? '' : hm(A), end: allDay || +B === +A ? '' : hm(B), endDate: last > first ? last : first, edit: e.edit && !many };
   if (!allDay || !many) return [{ ...base, date: first }];
   const out = []; for (let d = first, i = 0; d <= last && i < 70; d = addDays(d, 1), i++) out.push({ ...base, date: d, cont: d !== first });
@@ -989,8 +992,9 @@ function gBlocks(e) {
 function gEvents() {
   const g = gMine(); if (!g?.connected) return [];
   const on = gChoice().on || {}, off = new Set((g.calendars || []).filter(c => !(on[c.id] ?? c.on)).map(c => c.id));
-  return Object.values(g.weeks || {}).flat().filter(e => !off.has(e.cal)).map(e => { const m = get(gKey(e.g))?.data; return { ...e, done: !!m?.done, cat: m?.cat || '' }; });
+  return Object.values(g.weeks || {}).flat().filter(e => !off.has(e.cal)).map(e => { const m = get(gKey(e.g))?.data; const info = gInfo(e.cal); return { ...e, info, done: !info && !!m?.done, cat: m?.cat || '' }; });
 }
+const gInfo = cal => /#(holiday|weeknum|contacts)@group\.v\.calendar\.google\.com$/.test(cal);   // holidays, week numbers, birthdays: labels, nothing to do
 const gFind = id => gEvents().find(e => e.id === id && !e.cont) || gEvents().find(e => e.id === id);
 const gMark = (e, part) => put('gmark', { cat: '', ...(get(gKey(e.g))?.data || {}), title: e.title, date: e.date, ...part }, gKey(e.g));
 const gSave = () => { const k = Object.keys(gc.weeks || {}).sort(), near = monday(ymd()); writeJson(S.google, { ...gc, weeks: Object.fromEntries(k.filter(w => Math.abs(toDate(w) - toDate(near)) < 30 * 864e5).map(w => [w, gc.weeks[w]])) }); };
@@ -1258,13 +1262,13 @@ function layout() {
 /* ---------- briefing ---------- */
 function briefing() {
   if (!setting('brief', { on: true }).on) return '';
-  const t = ymd(), C = cats(), ev = eventsOn(t), top = topTasks(), late = overdue(), hide = `<button class="ib" data-act="brief" title="Hide briefing" aria-label="Hide briefing">${ic('eyeoff')}</button>`;
+  const t = ymd(), today = eventsOn(t), ev = today.filter(e => !e.info), info = today.filter(e => e.info), top = topTasks(), late = overdue(), hide = `<button class="ib" data-act="brief" title="Hide briefing" aria-label="Hide briefing">${ic('eyeoff')}</button>`;
   if (page !== 'week') {
     const next = ev.find(e => !e.done && eventEnd(e) > new Date());
     return `<section class="brief slim glass" aria-label="Daily briefing"><span><b>${fmt(t, { weekday: 'long' })}</b></span><span>${next ? `Next: <b>${esc(next.title)}</b> ${esc(next.start || '')}` : ev.length ? 'No more blocks today' : 'No blocks today'}</span>${top[0] ? `<span>Top task: <b>${esc(top[0].title)}</b></span>` : ''}${late.length ? `<span class="hot">${ic('alert')}${late.length} overdue</span>` : ''}${hide}</section>`;
   }
   const more = (l, n) => l.length > n ? `<li class="none">and ${l.length - n} more</li>` : '';
-  return `<section class="brief glass" aria-label="Daily briefing"><div><div class="label">Daily briefing</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { day: 'numeric', month: 'long' })}</div></div>
+  return `<section class="brief glass" aria-label="Daily briefing"><div><div class="label">Daily briefing</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { day: 'numeric', month: 'long' })}</div>${info.length ? `<p class="muted small" style="margin:6px 0 0">${info.map(e => esc(e.title)).join(', ')}</p>` : ''}</div>
     <div><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : ''}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b></li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
     <div><div class="label">Top tasks</div><ul>${top.map(k => `<li><b title="${esc(k.title)}">${esc(k.title)}</b>${isDay(k.due) ? `<small>${relDay(k.due)}</small>` : ''}</li>`).join('') || '<li class="none">Star a task to see it here</li>'}</ul></div>
     <div class="${late.length ? 'late' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div><ul>${late.slice(0, 3).map(o => `<li><b title="${esc(o.text)}">${esc(o.text)}</b><small>${relDay(o.when)}</small></li>`).join('') || '<li class="none">Nothing overdue</li>'}${more(late, 3)}</ul></div>${hide}</section>`;
@@ -1640,7 +1644,7 @@ document.addEventListener('keydown', e => { if (e.target.id === 'line' && /^Arro
    Keep it fresh, then start
    ============================================================ */
 let sig = '', today = ymd();
-const signature = () => ymd() + overdue().map(o => o.id).join() + (eventsOn(ymd()).find(e => !e.done && eventEnd(e) > new Date())?.id || '');
+const signature = () => ymd() + overdue().map(o => o.id).join() + (eventsOn(ymd()).find(e => !e.done && !e.info && eventEnd(e) > new Date())?.id || '');
 setInterval(tick, 500);
 setInterval(() => {   // a new day, or something just became overdue
   if (D || menuEl || $('dialog') || document.activeElement?.matches?.('input,textarea,select')) return;

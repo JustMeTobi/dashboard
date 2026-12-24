@@ -36,6 +36,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Secrets in Supabase: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. The owner types these in; never ask for them in chat.
 - The Google project is in "Personal" mode: only the owner's Google account, no verification, no 7-day logout. The redirect address must be exactly `https://justmetobi.github.io/dashboard/`.
 - Google blocks are not items. `events()` joins them with the dashboard's own blocks; their ids start with `g:`. Done ticks and types are `gmark` items. A small copy is cached in `dash.google`.
+- Google's holiday, week number and birthday calendars are only labels (`gInfo`): no tick, never counted, never overdue.
 - Events with other people, from read-only calendars or over several days can only be ticked here. Every change is sent with `sendUpdates=none`.
 - When a new item kind is added to `KINDS`, each device fetches everything once more by itself.
 

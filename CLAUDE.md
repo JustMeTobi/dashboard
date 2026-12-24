@@ -1,0 +1,34 @@
+# Dashboard: notes for Claude
+
+A personal dashboard for the owner. The whole app is `index.html`: plain HTML, CSS and JS, no build step and no outside libraries.
+
+## How the owner likes to work
+- Not a programmer. Plain language, short answers, in English.
+- **Ask before** pushing, deploying, creating database tables or changing any other app (QuestFit, JARVIS).
+- Say which model to use before each phase: Sonnet for building, Opus for planning and stubborn bugs, Haiku for tiny text or CSS changes.
+- No personal data or secrets in the code. It will be in a public repo.
+
+## Phases
+1. Local file, everything manual works (built)
+2. GitHub Pages + Supabase sync (built)
+3. QuestFit, read-only from the `saves` table
+4. Google Calendar, full login through a Supabase function
+5. Spotify
+
+## How it works
+- Every item is one record: `{ id, kind, data, updated_at, deleted_at }`, kept in `localStorage['dash.items']`. Deletes are marked, not removed, so sync can use them.
+- Change data only inside `commit(fn, message)`. It saves, redraws and gives Undo when there is a message.
+- `dash.ui` (drafts, open folder) and `dash.timer` belong to one device and are not synced.
+- Pages and cards are defined in `PAGES`; the add/edit forms in `FORM`.
+- Always put user text through `esc()` in templates. Links go through `safeUrl()`.
+- Money is stored as whole øre. Dates are local `YYYY-MM-DD`, and weeks start Monday.
+- Once online, the dashboard shares its web origin with QuestFit: never clear localStorage and never touch `questfit.*` keys.
+
+## Sync and hosting
+- Live on GitHub Pages from `main` in `JustMeTobi/dashboard` (public).
+- Table `dash_items` in the same Supabase project as QuestFit (`supabase/dash_items.sql`). Newest `updated_at` wins; deletes are rows with `deleted_at`.
+- Login uses plain `fetch` to Supabase, not supabase-js. Sign out must keep `scope=local`, or QuestFit is signed out too.
+- The key in the code is the publishable one. Never put a secret or service key in this repo.
+- The `Content-Security-Policy` tag only allows the database. A new service (phases 3 to 5) must be added there.
+- `sw.js` shares its origin with QuestFit: only touch caches starting with `dash-`. QuestFit's worker deletes other caches when it updates; ours refills on the next visit.
+- After changing files, commit and push to `main` (ask first). Bump `CACHE` in `sw.js` if the list of files changes.

@@ -11,7 +11,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 ## Phases
 1. Local file, everything manual works (built)
 2. GitHub Pages + Supabase sync (built)
-3. QuestFit, read-only from the `saves` table
+3. QuestFit, read-only from the `saves` table (built)
 4. Google Calendar, full login through a Supabase function
 5. Spotify
 
@@ -23,6 +23,12 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Always put user text through `esc()` in templates. Links go through `safeUrl()`.
 - Money is stored as whole øre. Dates are local `YYYY-MM-DD`, and weeks start Monday.
 - Once online, the dashboard shares its web origin with QuestFit: never clear localStorage and never touch `questfit.*` keys.
+
+## QuestFit page
+- Read only: only `GET` on `saves` (and `qf_profiles` as a fallback), always filtered to the signed-in user.
+- `questfit-worker.js` loads QuestFit's `/training-app/js/data.js` and `game.js` in a worker, so numbers match the app. A worker has no localStorage, so nothing can be saved. Never call `ensureToday()`.
+- If QuestFit renames those files or changes those functions, this page falls back to basic numbers. Check it after big QuestFit changes.
+- Only the finished numbers are cached, in `dash.questfit`.
 
 ## Sync and hosting
 - Live on GitHub Pages from `main` in `JustMeTobi/dashboard` (public).

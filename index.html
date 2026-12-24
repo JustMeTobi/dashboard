@@ -348,6 +348,18 @@ dialog h2{font:800 24px/1.15 var(--display);letter-spacing:-.022em}
 .sync.on svg.i{color:var(--accent)}
 .signin{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 20px;margin-bottom:16px}
 
+/* ---------- QuestFit ---------- */
+.qf-bar{margin-top:12px;font-size:14px}
+.qf-bar .row{justify-content:space-between}
+.qf-bar b{font-variant-numeric:tabular-nums}
+.meter i.c-xp{background:var(--accent)}.meter i.c-hp{background:var(--warn)}
+.qf-stats{margin-top:18px}
+.qf-head{margin:18px 0 4px}
+.qf-name{font-size:18px;overflow-wrap:anywhere}
+p.row{flex-wrap:wrap}
+.qf-check,.qf-check:hover{border-color:var(--ink-3);cursor:default}
+.qf-check[aria-pressed=true]{border-color:var(--accent)}
+
 /* ---------- sizes ---------- */
 @media (max-width:1280px){
   .s3{grid-column:span 6}.s4,.s5,.s7{grid-column:span 6}.s8,.s9{grid-column:span 12}
@@ -558,7 +570,7 @@ let weekStart = monday(ymd()), month = ymd().slice(0, 7), search = '';
    This device always keeps its own copy, so everything also works offline.
    ============================================================ */
 const SB = { url: 'https://dsjlwhpassdlqxpacdyh.supabase.co', key: 'sb_publishable_YrS3wmYQVaSI9owwg3hDig_PT8sE3iK' };
-const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty' };
+const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit' };
 const readJson = (k, d = null) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let session = readJson(S.auth), syncState = session ? 'on' : 'off', syncError = '', syncing = false, syncAgain = false, soonT = null;
@@ -633,7 +645,7 @@ async function sync() {
     setSync('on');
   } catch (e) {
     setSync(!session ? 'off' : e instanceof TypeError ? 'offline' : 'error', e.message);
-  } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } }
+  } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } if (page === 'quest') qfLoad(); }
 }
 function soon() { clearTimeout(soonT); if (session) soonT = setTimeout(sync, 1200); }
 function redraw() { if (typeof D !== 'undefined' && (D || menuEl)) return setTimeout(redraw, 600); render(); }
@@ -944,6 +956,87 @@ function lineCard() {
     ${[1, 8, 15, 22, days].map(d => `<span class="xl" style="left:${X(d)}%">${d}</span>`).join('')}</div>`;
 }
 
+/* ---------- QuestFit: read only ----------
+   Reads your own row in QuestFit's "saves" table and never writes to it. Kept on this device as
+   the finished numbers only, so the page also opens without a connection. */
+const QF_APP = 'https://justmetobi.github.io/training-app/';
+let qf = readJson(S.questfit), qfBusy = false, qfError = '';
+const qfMine = () => session && qf && qf.user === session.user ? qf : null;
+
+function qfRules(save) {   // QuestFit's own calculations, in a worker that cannot save anything
+  return new Promise((res, rej) => {
+    const w = new Worker('questfit-worker.js'), end = (fn, x) => { clearTimeout(t); w.terminate(); fn(x); };
+    const t = setTimeout(() => end(rej, new Error('QuestFit took too long')), 10000);
+    w.onmessage = e => e.data.ok ? end(res, e.data.view) : end(rej, new Error(e.data.error));
+    w.onerror = e => { e.preventDefault(); end(rej, new Error('QuestFit could not be loaded')); };
+    w.postMessage(save);
+  });
+}
+async function qfBasic(save, user) {   // if the above fails: what can be read directly, plus level and rank from the friends card
+  let c = {};
+  try { c = (await api(`/rest/v1/qf_profiles?user_id=eq.${user}&select=card`))[0]?.card || {}; } catch {}
+  const h = save?.hero || {};
+  const n = x => x == null ? null : Number(x) || 0;
+  return { name: h.name || c.name || 'Hero', level: n(c.level), rank: c.title || '', hunter: c.rank ? c.rank + '-Rank Hunter' : '', hp: n(h.hp), maxHp: null, xp: null, need: null, streak: n(h.streak) ?? 0, coins: n(h.gold) ?? 0, day: null, boss: null };
+}
+async function qfLoad(force) {
+  if (qfBusy || !session) return;
+  qfBusy = true;
+  const before = JSON.stringify([qfMine(), qfError]);
+  try {
+    const user = session.user, mine = qfMine(), where = `/rest/v1/saves?user_id=eq.${user}`;
+    const [head] = await api(where + '&select=updated_at');
+    if (!head) qf = { user, none: true };
+    else if (force || !mine?.view || mine.basic || mine.at !== head.updated_at) {
+      const [row] = await api(where + '&select=data,updated_at');
+      let view, basic = false;
+      try { view = await qfRules(row.data); } catch { view = await qfBasic(row.data, user); basic = true; }
+      qf = { user, at: row.updated_at, view, basic };
+    }
+    if (readJson(S.auth)?.user !== user) return;   // signed out while this was loading
+    qfError = ''; writeJson(S.questfit, qf);
+  } catch (e) { qfError = e instanceof TypeError ? 'offline' : 'error'; }
+  finally {
+    qfBusy = false;
+    if (page === 'quest' && (force || JSON.stringify([qfMine(), qfError]) !== before)) redraw();
+  }
+}
+
+const qfWhen = iso => { const d = new Date(iso); return ymd(d) === ymd() ? 'at ' + hm(d) : shortDate(ymd(d)) + ' at ' + hm(d); };
+function qfStatus() {
+  const q = qfMine(); if (!q?.view) return session ? '' : 'Read only';
+  return (qfError === 'offline' ? 'Offline. ' : qfError ? 'Could not refresh. ' : '') + 'QuestFit last saved ' + qfWhen(q.at);
+}
+const qfOpen = () => `<a class="btn sm" style="color:inherit;text-decoration:none" href="${QF_APP}" target="_blank" rel="noopener noreferrer">Open QuestFit</a>`;
+const qfNote = text => `<div class="connect"><p class="muted">${text}</p><div>${qfOpen()}</div></div>`;
+const qfBar = (name, value, max, cls = '') => `<div class="qf-bar"><div class="row"><span>${esc(name)}</span><b>${value} / ${max}</b></div><div class="meter" role="progressbar" aria-label="${esc(name)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"><i class="${cls}" style="width:${max > 0 ? Math.max(0, Math.min(100, value / max * 100)) : 0}%"></i></div></div>`;
+const num = n => Number(n || 0).toLocaleString('en-GB');
+
+function qfCards() {
+  const q = qfMine(), v = q?.view, one = (title, body) => [card('qf', title, 'full', () => body)];
+  if (!session) return one('Not signed in', `<div class="connect"><h2>Your hero, without opening the app</h2><p class="muted">Sign in with your QuestFit email and password to see your level, HP, streak, coins, today's quests and the enemy. The dashboard only reads from QuestFit.</p><div><button class="btn pri" data-act="sync">${ic('cloud')}Sign in</button></div></div>`);
+  if (q?.none) return one('No save found', qfNote('This account has no QuestFit save online yet. In QuestFit, turn on cloud sync with the same login.'));
+  if (!v) return one('QuestFit', qfNote(qfError === 'offline' ? 'No connection. Your hero shows up once you are online.' : qfError ? 'Could not reach QuestFit right now. It is tried again shortly.' : 'Getting your hero…'));
+  const day = v.day && v.day.key === ymd() ? v.day : null, boss = v.boss && v.boss.week === monday(ymd()) ? v.boss : null;
+  const actions = () => `<button class="btn sm" data-act="qf-refresh">Refresh</button>${qfOpen()}`;
+  const hero = card('qf-hero', 'Hero', 's6', () => `<div class="big">${v.level == null ? '' : `<small>Level</small> ${v.level} `}</div>
+    <p><b>${esc(v.name)}</b><br><span class="muted">${esc([v.hunter, v.rank].filter(Boolean).join(' · '))}</span></p>
+    ${v.need ? qfBar('XP', v.xp, v.need, 'c-xp') : ''}${v.maxHp ? qfBar('HP', v.hp, v.maxHp, 'c-hp') : ''}
+    <div class="stats3 qf-stats"><div><div class="label">Streak</div><div class="big">${num(v.streak)}<small> ${v.streak === 1 ? 'day' : 'days'}</small></div></div><div><div class="label">Coins</div><div class="big">${num(v.coins)}</div></div>${v.maxHp || v.hp == null ? '' : `<div><div class="label">HP</div><div class="big">${v.hp}</div></div>`}</div>
+    ${q.basic ? '<p class="muted small">Only some numbers can be shown right now. Level and rank come from your friends card.</p>' : day || !v.day ? '' : `<p class="muted small">HP and streak are as of ${shortDate(v.day.key)}. They can change when you open QuestFit.</p>`}`, actions);
+  if (q.basic) return [hero];
+  if (!day) return [hero, card('qf-enemy', 'Today', 's6', () => qfNote('QuestFit has not been opened today, so there is no enemy or quest list yet. Open it once and they appear here.'))];
+
+  const e = day.enemy, won = day.met && !day.rest && !day.sick;
+  const enemy = card('qf-enemy', "Today's enemy", 's6', () => `<p class="row"><b class="qf-name">${esc(e.name)}</b>${won ? '<span class="tag go">Defeated</span>' : day.rest ? '<span class="tag">Asleep, rest day</span>' : day.sick ? '<span class="tag">Sick day, no damage</span>' : `<span class="tag hot">Hits for ${e.attack}</span>`}</p>
+    ${qfBar('Enemy HP', e.hp, e.max, 'c-hp')}<div class="label qf-head">Today's goal</div>${day.goals.map(([name, got, need]) => qfBar(name, got, need, got >= need ? 'c-xp' : '')).join('')}`);
+  const groups = [['Workouts', 'workout'], ['Tasks', 'task'], ['Recovery', 'recovery'], ['Extra', 'extra']].map(([name, kind]) => [name, day.quests.filter(x => x.kind === kind)]).filter(([, l]) => l.length);
+  const quests = card('qf-quests', `Today's quests, ${day.quests.filter(x => x.done).length} of ${day.quests.length} done`, 's8', () => groups.map(([name, l]) => `<div class="label qf-head">${name}, ${l.filter(x => x.done).length} of ${l.length}</div>
+    <ul>${l.map(x => `<li class="li${x.done ? ' done' : ''}"><span class="check qf-check" aria-pressed="${x.done}" role="img" aria-label="${x.done ? 'Done' : 'Not done'}">${ic('check')}</span><span class="main"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></span></li>`).join('')}</ul>`).join('') || empty('No quests today'));
+  const bossCard = card('qf-boss', 'Weekly boss', 's4', () => boss ? `<p class="row"><b class="qf-name">${esc(boss.name)}</b>${boss.defeated ? '<span class="tag go">Defeated</span>' : ''}</p>${qfBar('Boss HP', boss.defeated ? 0 : boss.hp, boss.max, 'c-hp')}` : empty('No boss yet this week'));
+  return [hero, enemy, quests, bossCard];
+}
+
 /* ---------- pages ---------- */
 const connect = (title, list, text, url, btn) => `<div class="connect"><h2>${title}</h2><p class="muted">${text}</p><ul>${list.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul><div><a class="btn" style="color:inherit;text-decoration:none" href="${url}" target="_blank" rel="noopener noreferrer">${btn}</a></div></div>`;
 const PAGES = {
@@ -951,7 +1044,7 @@ const PAGES = {
     card('cal', `Week ${weekNo(weekStart)}, ${shortDate(weekStart)} to ${shortDate(addDays(weekStart, 6))}`, 'full', weekCard, weekActions),
     card('prog', 'Planned vs done', 's4', progressCard, () => `<button class="ib" data-act="cats" title="Sorting and keywords" aria-label="Sorting and keywords">${ic('gear')}</button>`),
     card('tasks', 'Tasks', 's4', tasksCard), card('log', 'What I have done', 's4', logCard)] },
-  quest: { t: 'QuestFit', n: 'QuestFit', cards: () => [card('qf', 'Not connected yet', 'full', () => connect('Your hero, without opening the app', ['Level, rank, XP and HP', 'Streak and coins', 'Today\'s quests done and total', 'Today\'s enemy and the weekly boss with their HP'], 'This page connects in phase 3, once the dashboard is online and you can log in. Until then nothing is shown, so you never see made-up numbers.', 'https://justmetobi.github.io/training-app/', 'Open QuestFit'))] },
+  quest: { t: 'QuestFit', n: 'QuestFit', sub: () => qfStatus(), cards: () => qfCards() },
   projects: { t: 'Projects', n: 'Projects', sub: () => { const l = all('project'), c = s => l.filter(p => p.status === s).length; return `${c('active')} active, ${c('standby')} on standby, ${c('finished')} finished`; }, cards: () => [
     card('board', 'All projects', 'full', () => board('project', PSTAT, projectHtml, { active: 'What are you working on now?', standby: 'Paused projects go here', finished: 'Drag finished projects here' }), () => add('project', 'Project'))] },
   jobs: { t: 'Job Hunt', n: 'Job Hunt', cards: () => [
@@ -1015,8 +1108,8 @@ function render() {
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
   drawTimer(); sig = signature();
 }
-function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page; page = p; if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) scrollTo(0, 0); }
-addEventListener('popstate', () => { page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; render(); });
+function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page; page = p; if (p === 'quest') qfLoad(); if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) scrollTo(0, 0); }
+addEventListener('popstate', () => { page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; render(); if (page === 'quest') qfLoad(); });
 
 /* ============================================================
    Dialogs, menus, toasts
@@ -1141,7 +1234,7 @@ const idOf = el => el.closest('[data-id]')?.dataset.id;
 const ACT = {
   go: el => go(el.dataset.p),
   more: el => menu(el, '', [...Object.entries(PAGES).filter(([k]) => !MAIN4.includes(k)).map(([k, p]) => ({ icon: k, text: p.n, do: () => go(k) })), { icon: 'gear', text: 'Settings', do: settings }]),
-  settings: () => settings(), cats: () => settings(true), sync: () => syncDialog(),
+  settings: () => settings(), cats: () => settings(true), sync: () => syncDialog(), 'qf-refresh': async () => { await qfLoad(true); toast(qfError ? 'Could not refresh right now' : 'Updated from QuestFit', { ms: 3000 }); },
   brief: () => commit(() => setSetting('brief', { on: !setting('brief', { on: true }).on })),
   cards: () => cardsDialog(),
   new: el => { const k = el.dataset.kind, t = ymd();

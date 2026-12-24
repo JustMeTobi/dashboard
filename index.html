@@ -1369,30 +1369,36 @@ const spLink = (x, label) => { const u = x?.external_urls?.spotify && safeUrl(x.
 const spArt = (images, cls = '') => { const l = images || [], u = (cls ? l[0] : l[l.length - 1])?.url; return u && safeUrl(u) ? `<img class="art ${cls}" src="${esc(u)}" alt="">` : `<span class="art ${cls}">${ic('spotify')}</span>`; };
 const spBy = x => x.type === 'episode' ? x.show?.name || 'Podcast' : (x.artists || []).map(a => a.name).join(', ');
 const spProgress = () => { const s = SPD.state; return !s?.item ? 0 : clamp((s.progress_ms || 0) + (s.is_playing ? Date.now() - SPD.at : 0), 0, s.item.duration_ms || 0); };
-const spActive = () => SPD.state?.device || SPD.devices?.find(d => d.is_active) || null;
+/* Some speakers are closed to other apps: they have no ID and are missing from Spotify's device list, so the playing one is added here. */
+function spDeviceList() {
+  const l = SPD.devices || [], a = SPD.state?.device; if (!a) return l;
+  const same = d => a.id ? d.id === a.id : d.name === a.name && d.type === a.type;
+  return [...(l.some(same) ? [] : [a]), ...l.map(d => ({ ...d, is_active: same(d) }))];
+}
+const spShut = d => `Spotify does not let other apps control ${d.name || 'this device'}.`;
 const spBtn = (act, icon, label, x = '') => `<button class="ib" data-act="${act}" data-k="${act}" title="${label}" aria-label="${label}" ${x}>${ic(icon)}</button>`;
 
 function spNowHtml() {
   const s = SPD.state, err = SPD.error ? `<p class="err" role="alert">${esc(SPD.error)}</p>` : '';
   if (s === undefined) return err || empty('Asking Spotify…');
   if (!s?.item) return err + empty(s?.currently_playing_type === 'ad' ? 'An ad is playing.' : 'Nothing is playing. Start something from a playlist or the search, or open Spotify on one of your devices.');
-  const it = s.item, d = s.device, no = s.actions?.disallows || {}, images = it.album?.images || it.images;
+  const it = s.item, d = s.device, shut = !!d?.is_restricted, no = s.actions?.disallows || {}, images = it.album?.images || it.images;
   const vol = d && d.supports_volume !== false && !d.is_restricted && d.volume_percent != null;
   return `${err}<div class="sp-now">${spArt(images, 'big')}<div class="sp-main">
     <p class="sp-title">${spLink(it, esc(it.name))}</p><p class="muted">${esc(spBy(it))}</p>
     <p class="muted small">On ${esc(d?.name || 'your device')} · from Spotify</p></div></div>
     <input type="range" class="sp-seek" id="sp-seek" data-k="seek" min="0" max="${it.duration_ms || 0}" step="1000" value="0" aria-label="Position in the song" ${no.seeking || d?.is_restricted ? 'disabled' : ''}>
     <div class="row sp-times"><span id="sp-pos">0:00</span><span>${spTime(it.duration_ms || 0)}</span></div>
-    <div class="sp-ctl">${spBtn('sp-shuffle', 'shuffle', 'Shuffle', `aria-pressed="${!!s.shuffle_state}" ${no.toggling_shuffle ? 'disabled' : ''}`)}
-      ${spBtn('sp-prev', 'skipprev', 'Previous', no.skipping_prev ? 'disabled' : '')}
-      <button class="btn pri sp-play" data-act="sp-toggle" data-k="sp-toggle" aria-label="${s.is_playing ? 'Pause' : 'Play'}">${ic(s.is_playing ? 'pause' : 'play')}</button>
-      ${spBtn('sp-next', 'skipnext', 'Next', no.skipping_next ? 'disabled' : '')}
-      ${spBtn('sp-repeat', 'repeat', { off: 'Repeat is off', context: 'Repeating the list', track: 'Repeating this song' }[s.repeat_state] || 'Repeat', `aria-pressed="${s.repeat_state !== 'off'}"`)}${s.repeat_state === 'track' ? '<small class="muted">1</small>' : ''}</div>
-    ${vol ? `<label class="sp-vol">${ic('volume')}<span class="sr">Volume</span><input type="range" id="sp-vol" data-k="vol" min="0" max="100" value="${d.volume_percent}"></label>` : `<p class="muted small">The volume of ${esc(d?.name || 'this device')} can only be changed on the device itself.</p>`}`;
+    <div class="sp-ctl">${spBtn('sp-shuffle', 'shuffle', 'Shuffle', `aria-pressed="${!!s.shuffle_state}" ${shut || no.toggling_shuffle ? 'disabled' : ''}`)}
+      ${spBtn('sp-prev', 'skipprev', 'Previous', shut || no.skipping_prev ? 'disabled' : '')}
+      <button class="btn pri sp-play" data-act="sp-toggle" data-k="sp-toggle" ${shut ? 'disabled' : ''} aria-label="${s.is_playing ? 'Pause' : 'Play'}">${ic(s.is_playing ? 'pause' : 'play')}</button>
+      ${spBtn('sp-next', 'skipnext', 'Next', shut || no.skipping_next ? 'disabled' : '')}
+      ${spBtn('sp-repeat', 'repeat', { off: 'Repeat is off', context: 'Repeating the list', track: 'Repeating this song' }[s.repeat_state] || 'Repeat', `aria-pressed="${s.repeat_state !== 'off'}" ${shut ? 'disabled' : ''}`)}${s.repeat_state === 'track' ? '<small class="muted">1</small>' : ''}</div>
+    ${shut ? `<p class="muted small">${esc(spShut(d))} Use it directly, or move the music to another device under "Play on".</p>` : vol ? `<label class="sp-vol">${ic('volume')}<span class="sr">Volume</span><input type="range" id="sp-vol" data-k="vol" min="0" max="100" value="${d.volume_percent}"></label>` : `<p class="muted small">The volume of ${esc(d?.name || 'this device')} can only be changed on the device itself.</p>`}`;
 }
 function spDevHtml() {
   if (!SPD.devices && SPD.error) return empty('Your devices could not be fetched yet.');
-  const l = SPD.devices, here = spHereId;
+  const l = SPD.devices && spDeviceList(), here = spHereId;
   const own = matchMedia('(pointer: coarse)').matches || here ? '' : `<button class="btn sm" data-act="sp-here" data-k="sp-here" ${spSdkBusy ? 'disabled' : ''}>${ic('play')}${spSdkBusy ? 'Starting…' : 'Play in this window'}</button>`;
   return (!l ? empty('Looking for your devices…') : l.length ? `<div class="list">${l.map((d, i) => `<button class="li sp-dev" data-act="sp-device" data-k="dev${i}" data-i="${i}" ${d.is_restricted || !d.id ? 'disabled' : ''} aria-pressed="${!!d.is_active}"><span class="main"><b>${esc(d.id === here ? 'This window' : d.name)}</b><small>${esc(d.type)}${d.is_restricted ? ', cannot be controlled from here' : ''}</small></span>${d.is_active ? '<span class="tag go">Active</span>' : ''}</button>`).join('')}</div>` : empty('No device is open. Open Spotify on your phone or PC and it shows up here.'))
     + (own ? `<div class="row" style="margin-top:12px">${own}</div><p class="muted small" style="margin-top:6px">Plays the music in this browser tab, with Spotify's own player.</p>` : '');
@@ -1454,7 +1460,8 @@ async function spRefresh() {
     const s = await spApi('/me/player', { query: { additional_types: 'track,episode' } });
     if (data !== SPD || seq !== SPD.seq) return;   // something was pressed meanwhile: this answer is already old
     SPD.state = s; SPD.at = Date.now();
-    if (!SPD.devices || Date.now() - SPD.devAt > 20000 || (s?.device && !SPD.devices.some(d => d.id === s.device.id && d.is_active))) await spDevices();
+    const playingOn = s?.device ? s.device.id || s.device.name : '';
+    if (!SPD.devices || Date.now() - SPD.devAt > 20000 || playingOn !== SPD.playingOn) { SPD.playingOn = playingOn; await spDevices(); }
     spPaint();
   }, true);
   data.busy = false;
@@ -1557,6 +1564,7 @@ function spMenu() {
 function spPlay(el) {
   const d = el.dataset, x = d.list != null ? SPD.lists[+d.list] : SPD.results[+d.result]; if (!x) return;
   const body = x.type === 'track' ? { uris: SPD.results.slice(+d.result).filter(t => t.type === 'track').map(t => t.uri) } : { context_uri: x.uri };
+  const on = SPD.state?.device; if (on?.is_restricted) return toast(spShut(on) + ' Pick another device under "Play on" first.');
   spPlayer?.activateElement?.(); spDo('PUT', '/me/player/play', {}, body);
 }
 
@@ -1788,7 +1796,7 @@ const ACT = {
   'sp-prev': () => spDo('POST', '/me/player/previous'), 'sp-next': () => spDo('POST', '/me/player/next'),
   'sp-shuffle': () => { const v = !SPD.state.shuffle_state; spOptimist({ shuffle_state: v }); spDo('PUT', '/me/player/shuffle', { state: v }); },
   'sp-repeat': () => { const v = { off: 'context', context: 'track', track: 'off' }[SPD.state.repeat_state] || 'context'; spOptimist({ repeat_state: v }); spDo('PUT', '/me/player/repeat', { state: v }); },
-  'sp-device': el => { const d = SPD.devices[+el.dataset.i]; if (!d || d.is_active) return; spDo('PUT', '/me/player', {}, { device_ids: [d.id], play: !!SPD.state?.is_playing }).then(() => spGuard(async () => { await spDevices(); spPaint(); })); },
+  'sp-device': el => { const d = spDeviceList()[+el.dataset.i]; if (!d || d.is_active) return; spDo('PUT', '/me/player', {}, { device_ids: [d.id], play: !!SPD.state?.is_playing }).then(() => spGuard(async () => { await spDevices(); spPaint(); })); },
   'sp-here': () => spHere(), 'sp-play': el => spPlay(el), 'sp-menu': () => spMenu(),
   'sp-type': el => { SPD.type = el.dataset.v; SPD.results = null; SPD.next = 0; $$('[data-act=sp-type]').forEach(b => b.setAttribute('aria-pressed', b === el)); spPaint(); spSearch(); },
   'sp-more': () => spSearch(true), 'sp-more-lists': () => spGuard(spLists),

@@ -68,7 +68,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Login is PKCE in the page (no server, no client secret). Redirect address is the dashboard's own, same as Google's; a `state` starting with `sp-` marks a Spotify return.
 - The Client ID is a synced setting (`set-spotify`), not in the code. The login is per device in `dash.spotify` and ends after 6 months. Renew only under the `dash-spotify` lock, because a new refresh key replaces the old one.
 - Personal-tier app: Premium needed, at most 6 accounts (added under User Management), search returns 10 at a time.
-- Spotify is only asked while its page is open. Spotify's player script is loaded only when you press "Play in this window" (not on touch devices). A new host must be added to the `Content-Security-Policy`.
+- Spotify is asked every 5 to 12 seconds on its own page, and every 15 seconds elsewhere (only what is playing, for the bar), never while the dashboard is hidden. Spotify's player script is loaded only when you press "Play in this window" (not on touch devices). A new host must be added to the `Content-Security-Policy`.
 
 ## Sonos
 - Spotify refuses every command for a Sonos speaker ("Restricted device"). So when the music is on one, the Now playing buttons go to Sonos (`spCmd`), and Sonos says whether it plays, the position, volume, shuffle and repeat (`soOver`). Song and cover still come from Spotify.
@@ -78,7 +78,12 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - The function `dash-sonos` holds the Sonos login and does every Sonos call, like `dash-google`; deployed with `verify_jwt: false`. Table `dash_sonos`: RLS, no policies, owner's row added by hand.
 - Secrets in Supabase: `SONOS_CLIENT_ID`, `SONOS_CLIENT_SECRET`, typed in by the owner. The redirect URL in the Sonos integration is the dashboard's own; a `state` starting with `so-` marks a Sonos return.
 - Sonos's terms forbid controlling speakers over the home network, and ask for credit wherever its song data is shown: keep the "from Sonos" texts.
-- Sonos is only asked while the Spotify page is open.
+- Away from the Spotify page, Sonos is only asked when the music is on a speaker, plus once per visit to find music Sonos started itself.
+
+## Timer and music bar
+- `#pbar` sits outside `#page`. `drawBar()` rebuilds a part only when it changes; the countdown is written in separately, so presses are never lost. The timer part hides on the Focus page, the music part on the Spotify page.
+- `timer.ref` is the block or task the timer was started for. When time is up it becomes `timer.ask` ("Is it done?"), which stays until answered, ticked elsewhere or deleted. Both are per device, like the rest of `dash.timer`.
+- `.mini` is already the small chip button: the bar's classes start with `pb`.
 
 ## Sync and hosting
 - Live on GitHub Pages from `main` in `JustMeTobi/dashboard` (public).

@@ -176,6 +176,9 @@ select option{background:var(--solid);color:var(--ink)}
 .brief li time,.brief li small{color:var(--ink-2);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .brief li.done b{color:var(--ink-3);text-decoration:line-through}
 .brief li.skip b{color:var(--ink-3)}
+.brief li .go{width:26px;height:26px;margin:-3px -4px -3px auto;align-self:center}
+.brief li .go svg.i{width:15px;height:15px}
+@media (hover:none){.brief li .go{width:32px;height:32px}}
 .brief .none{color:var(--ink-3)}
 .brief .late .label{color:var(--warn)}
 .brief .late svg.i{width:15px;height:15px}
@@ -652,6 +655,39 @@ dialog.cmd{margin:9vh auto auto;width:min(620px,calc(100vw - 24px))}
   dialog.cmd{margin-top:12px}
 }
 
+/* ---------- timer and music on every page ---------- */
+.pbar{position:fixed;right:90px;bottom:22px;z-index:18;display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;align-items:flex-end;gap:8px;max-width:calc(100vw - var(--side) - 128px);pointer-events:none}
+.pbar>div{min-width:0;max-width:100%}
+.pbar>div:empty{display:none}
+.pb-part{pointer-events:auto;display:flex;align-items:center;gap:6px;min-height:56px;padding:6px 9px;border-radius:28px;background:var(--bar);border:1px solid var(--line);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.pb-text{display:block;flex:1;min-width:0;max-width:230px;padding:2px 8px;text-align:left;border-radius:12px}
+button.pb-text:hover{background:var(--glass-2)}
+.pb-text b,.pb-text small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-text b{font-size:14px;line-height:1.35}
+.pb-text small{font-size:12px;color:var(--ink-2)}
+.pb-time{min-width:96px;max-width:180px}
+.pb-time b{font-size:20px;font-variant-numeric:tabular-nums}
+.pbar .art{border-radius:4px}
+.pbar .ib{width:38px;height:38px}
+.pbar [data-act=sp-toggle],.pbar [data-act=t-start],.pbar [data-act=t-pause]{background:var(--accent);color:var(--accent-ink)}
+.pbar .ib:disabled{opacity:.4;cursor:default}
+.pb-ask{flex-wrap:wrap;justify-content:flex-end;padding:8px 10px}
+.pb-ask .pb-text{flex:1 1 170px;max-width:280px}
+body.dragging .pbar{opacity:0}
+body.dragging .pb-part{pointer-events:none}
+body.has-pbar main{padding-bottom:calc(52px + var(--pbar-h))}
+body.has-pbar #toasts{bottom:calc(34px + var(--pbar-h))}
+@media (max-width:760px){
+  .pbar{left:10px;right:76px;bottom:calc(86px + env(safe-area-inset-bottom));max-width:none;flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+  .pb-part{min-height:54px}
+  .pb-text,.pb-time{max-width:none}
+  .pbar [data-act=sp-prev]{display:none}
+  body.has-pbar main{padding-bottom:calc(120px + var(--pbar-h) + env(safe-area-inset-bottom))}
+  body.has-pbar #toasts{bottom:calc(98px + var(--pbar-h) + env(safe-area-inset-bottom))}
+}
+/* the narrowest phones: the menu is two lines high there */
+@media (max-width:360px){.fab,.pbar{bottom:calc(98px + env(safe-area-inset-bottom))} body.has-pbar main{padding-bottom:calc(132px + var(--pbar-h) + env(safe-area-inset-bottom))} body.has-pbar #toasts{bottom:calc(110px + var(--pbar-h) + env(safe-area-inset-bottom))}}
+
 /* ---------- motion ---------- */
 dialog[open]{animation:dlg-in .3s cubic-bezier(.2,.8,.2,1)}
 dialog[open]::backdrop{animation:fade .3s}
@@ -682,6 +718,7 @@ body.still *,body.still *::before,body.still *::after,body.still::before,body.st
   <div id="brief"></div>
   <div id="page"></div>
 </main>
+<aside class="pbar" id="pbar" aria-label="Timer and music"><div id="pb-ask"></div><div id="pb-timer"></div><div id="pb-music"></div></aside>
 <button class="fab" id="fab" type="button" data-act="quick" title="Search or add (press N)" aria-label="Search or add"></button>
 <div id="toasts" role="status" aria-live="polite"></div>
 <div class="tip" id="tip"></div>
@@ -1126,7 +1163,9 @@ function startBalance(m, txs = all('tx')) {
 const card = (id, title, size, body, actions) => ({ id, title, size, body, actions });
 const add = (kind, text = 'Add', extra = '') => `<button class="btn sm" data-act="new" data-kind="${kind}" ${extra}>${ic('plus')}${text}</button>`;
 const checkBtn = (act, on, label) => `<button class="check" data-act="${act}" aria-pressed="${!!on}" aria-label="${esc(label)}">${ic('check')}</button>`;
-const tools = (kind, name, move) => `<div class="tools">${move ? `<button class="ib" data-act="move" data-kind="${kind}" title="Move to" aria-label="Move ${esc(name)}">${ic('move')}</button>` : ''}<button class="ib" data-act="edit" data-kind="${kind}" title="Edit" aria-label="Edit ${esc(name)}">${ic('edit')}</button><button class="ib" data-act="del" data-kind="${kind}" title="Delete" aria-label="Delete ${esc(name)}">${ic('trash')}</button></div>`;
+const focusBtn = (kind, name, cls = '') => `<button class="ib ${cls}" data-act="focus-on" data-kind="${kind}" title="Start the timer for this" aria-label="Start the timer for ${esc(name)}">${ic('focus')}</button>`;
+/* "focus": something you can start the timer for. Its name already opens it, so the timer takes the pencil's place. */
+const tools = (kind, name, move, focus) => `<div class="tools">${focus ? focusBtn(kind, name) : ''}${move ? `<button class="ib" data-act="move" data-kind="${kind}" title="Move to" aria-label="Move ${esc(name)}">${ic('move')}</button>` : ''}${focus ? '' : `<button class="ib" data-act="edit" data-kind="${kind}" title="Edit" aria-label="Edit ${esc(name)}">${ic('edit')}</button>`}<button class="ib" data-act="del" data-kind="${kind}" title="Delete" aria-label="Delete ${esc(name)}">${ic('trash')}</button></div>`;
 const empty = t => `<p class="empty">${t}</p>`;
 const ring = (pct, r = 56, box = 128) => { const c = 2 * Math.PI * r; return `<svg viewBox="0 0 ${box} ${box}" aria-hidden="true"><circle class="tr" cx="${box / 2}" cy="${box / 2}" r="${r}"/><circle class="fg" cx="${box / 2}" cy="${box / 2}" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - clamp(pct, 0, 1))}" ${pct <= 0 ? 'style="stroke:transparent"' : ''}/></svg>`; };
 
@@ -1147,8 +1186,10 @@ function blockHtml(e, C) {
   return `<article class="block c-${c} ${e.done ? 'done' : ''} ${late ? 'late' : ''} ${skipped ? 'skipped' : ''}" data-id="${esc(e.id)}" ${e.g && !e.edit ? '' : 'data-drag="event"'}>
     ${checkBtn('done-event', e.done, 'Done: ' + e.title)}
     <button class="block-main" data-act="edit" data-kind="event" data-dragok><span class="t"><i class="dot"></i><span class="sr">${esc(C[c].name)}</span>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}${e.start && e.end ? '–' + esc(e.end) : ''}${late ? ' · overdue' : skipped ? ' · skipped' : ''}</span><b>${esc(e.title)}</b></button>
-    ${e.g && !e.edit ? '' : tools('event', e.title, true)}</article>`;
+    ${e.g && !e.edit ? (workOn(e, late) ? `<div class="tools">${focusBtn('event', e.title)}</div>` : '') : tools('event', e.title, true, workOn(e, late))}</article>`;
 }
+/* a block you may well be working on now: today's, or one that is overdue */
+const workOn = (e, late) => !e.done && !e.skip && !e.info && (late || e.date === ymd());
 function weekCard() {
   const C = cats(), t = ymd(), days = weekDays();
   const cols = days.includes(t) ? ` style="--wk:${days.map(d => `minmax(0,${d === t ? 1.5 : 1}fr)`).join(' ')}"` : '';   // today gets more room
@@ -1184,7 +1225,7 @@ function taskHtml(k) {
   const late = !k.done && isDay(k.due) && k.due < ymd();
   return `<div class="li ${k.done ? 'done' : ''}" data-id="${esc(k.id)}" ${k.done ? '' : 'data-drag="task"'}>${checkBtn('done-task', k.done, 'Done: ' + k.title)}
     <button type="button" class="main" data-act="edit" data-kind="task" data-dragok title="Change"><b>${esc(k.title)}</b>${isDay(k.due) ? `<small class="${late ? 'hot' : ''}">${late ? 'Overdue, was due' : 'Due'} ${relDay(k.due)}</small>` : ''}</button>
-    ${tools('task', k.title)}<button class="ib star ${k.star ? 'on' : ''}" data-act="star" aria-pressed="${!!k.star}" title="Top task" aria-label="Top task: ${esc(k.title)}">${ic('star')}</button></div>`;
+    ${tools('task', k.title, false, !k.done)}<button class="ib star ${k.star ? 'on' : ''}" data-act="star" aria-pressed="${!!k.star}" title="Top task" aria-label="Top task: ${esc(k.title)}">${ic('star')}</button></div>`;
 }
 function tasksCard() {
   const l = all('task').sort(byOrder), open = l.filter(k => !k.done), done = l.filter(k => k.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
@@ -1725,6 +1766,9 @@ async function soOver(s) {
   const mine = SPD.state?.sonos ? SPD.state : null, was = s?.item ? s : mine || s;   // Spotify may go quiet about a paused speaker
   const closed = !!was?.device?.is_restricted, quiet = !s?.is_playing;
   if (!session || !(closed || (quiet && ui.sonos))) return s;
+  // away from the Spotify page, Sonos is only asked when the music is on a speaker, plus once to find what Sonos started itself
+  if (page !== 'spotify' && !closed && SPD.soChecked) return s;
+  SPD.soChecked = true;
   if (SO.user !== session.user) soReset();
   if (!SO.data || Date.now() - SO.at > 60000) await soLoad();
   if (!SO.data?.connected) return s;
@@ -1903,7 +1947,7 @@ function spPaint() {
     if (top) { const x = $('.scroll', el); if (x) x.scrollTop = top; }
     if (a) $(`[data-k="${a}"]`, el)?.focus({ preventScroll: true });
   }
-  spBar();
+  spBar(); drawBar();
 }
 function spBar() {
   const bar = document.getElementById('sp-seek'); if (!bar || SPD.drag === 'sp-seek') return;
@@ -1914,7 +1958,7 @@ function spBar() {
 async function spGuard(fn, watch) {
   try { await fn(); if (watch && SPD.error) { SPD.error = ''; spPaint(); } return true; }
   catch (e) {
-    if (e.code === 'reconnect') render();
+    if (e.code === 'reconnect') redraw();
     else if (watch) { SPD.error = spProblem(e); spPaint(); }
     else toast(spProblem(e));
     return false;
@@ -1930,7 +1974,7 @@ async function spRefresh() {
     if (data !== SPD || seq !== SPD.seq) return;
     SPD.state = s; SPD.at = Date.now();
     const playingOn = s?.device ? s.device.id || s.device.name : '';
-    if (!SPD.devices || Date.now() - SPD.devAt > 20000 || playingOn !== SPD.playingOn) { SPD.playingOn = playingOn; await spDevices(); }
+    if (page === 'spotify' && (!SPD.devices || Date.now() - SPD.devAt > 20000 || playingOn !== SPD.playingOn)) { SPD.playingOn = playingOn; await spDevices(); }
     spPaint();
   }, true);
   data.busy = false;
@@ -1949,13 +1993,15 @@ async function spSearch(more) {
     SPD.next = r?.next ? (more ? SPD.next : 0) + 10 : 0; spPaint();
   });
 }
+/* a new login starts with a clean sheet */
+function spFresh() { const who = sp.user + '|' + sp.at; if (who !== spFor) { spFor = who; spReset(); } }
 /* after the page is drawn: fetch what is missing */
 function spAfter() {
   if (!spOn()) return;
   if (SO.user !== session?.user) soReset();
   if (Date.now() - SO.at > 60000) soLoad();
   if (Date.now() - SO.favAt > 60000) soFavs();
-  const who = sp.user + '|' + sp.at; if (who !== spFor) { spFor = who; spReset(); }
+  spFresh();
   spBar(); spRefresh();
   if (!SPD.lists && !SPD.listsAsked) { SPD.listsAsked = true; const data = SPD; spGuard(spLists).then(ok => { if (!ok && data === SPD) { data.listsAsked = false; data.listsFailed = true; spPaint(); } }); }
 }
@@ -2014,12 +2060,15 @@ async function spHere() {
   } catch (e) { fail(e.message); }
 }
 
-/* the progress bar moves by itself; Spotify is only asked every few seconds, and only while the page is open */
+/* the progress bar moves by itself. Spotify is asked every few seconds on its own page, and every 15 seconds elsewhere (for the
+   bar in the corner), but never while the dashboard is hidden */
 setInterval(() => {
   if (!spOn()) { if (spPlayer) spStopHere(); return; }
-  if (page !== 'spotify' || document.hidden || !document.getElementById('sp-now')) return;
-  spBar();
-  const s = SPD.state, wait = s?.is_playing ? 5000 : 12000, over = s?.is_playing && s.item?.duration_ms && spProgress() >= s.item.duration_ms;
+  if (document.hidden) return;
+  const here = page === 'spotify';
+  if (here && !document.getElementById('sp-now')) return;
+  if (here) spBar(); else spFresh();
+  const s = SPD.state, wait = !here ? 15000 : s?.is_playing ? 5000 : 12000, over = s?.is_playing && s.item?.duration_ms && spProgress() >= s.item.duration_ms;
   if (Date.now() - SPD.asked > (over ? 1500 : wait)) spRefresh();
 }, 500);
 document.addEventListener('input', e => { if (e.target.id === 'sp-seek' || e.target.id === 'sp-vol') { SPD.drag = e.target.id; if (e.target.id === 'sp-seek') $('#sp-pos').textContent = spTime(+e.target.value); } });
@@ -2087,8 +2136,8 @@ function briefing() {
   }
   const more = (l, n) => l.length > n ? `<li class="none">and ${l.length - n} more</li>` : '';
   return `<section class="brief glass" aria-label="Daily briefing"><div>${hide}<div class="label">Daily briefing</div><div class="day-num">${fmt(t, { day: 'numeric' })}</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { month: 'long' })}</div>${info.length ? `<p class="muted small" style="margin:6px 0 0">${info.map(e => esc(e.title)).join(', ')}</p>` : ''}</div>
-    <div class="tone t-cream"><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : e.skip ? 'skip' : ''}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b></li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
-    <div><div class="label">Top tasks</div><ul>${top.map(k => `<li><b title="${esc(k.title)}">${esc(k.title)}</b>${isDay(k.due) ? `<small>${relDay(k.due)}</small>` : ''}</li>`).join('') || '<li class="none">Star a task to see it here</li>'}</ul></div>
+    <div class="tone t-cream"><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : e.skip ? 'skip' : ''}" data-id="${esc(e.id)}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b>${workOn(e) ? focusBtn('event', e.title, 'go') : ''}</li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
+    <div><div class="label">Top tasks</div><ul>${top.map(k => `<li data-id="${esc(k.id)}"><b title="${esc(k.title)}">${esc(k.title)}</b>${isDay(k.due) ? `<small>${relDay(k.due)}</small>` : ''}${focusBtn('task', k.title, 'go')}</li>`).join('') || '<li class="none">Star a task to see it here</li>'}</ul></div>
     <div class="${late.length ? 'late tone t-coral' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div>${late.length ? `<b class="count">${late.length}</b><ul class="latelist">${late.slice(0, 3).map(o => lateRow(o)).join('')}</ul><p class="late-f"><button type="button" class="mini" data-act="late-all">Move all to today</button>${late.length > 3 ? `<button type="button" class="mini" data-act="late-all">Show all ${late.length}</button>` : ''}</p>` : '<ul><li class="none">Nothing overdue</li></ul>'}</div></section>`;
 }
 
@@ -2685,7 +2734,8 @@ const ACT = {
   sound: () => commit(() => setSetting('focus', { sound: !setting('focus', { sound: true }).sound })),
   't-len': el => setLen(+el.dataset.m),
   't-custom': () => form({ title: 'Session length', values: { m: timer.mins }, fields: [{ k: 'm', label: 'Minutes', type: 'number', min: 1, max: 180 }], onSave: v => setLen(v.m) }),
-  't-start': () => startTimer(), 't-pause': () => { timer.left = left(); timer.endAt = null; saveTimer(); drawTimer(); }, 't-reset': () => { timer.left = null; timer.endAt = null; saveTimer(); drawTimer(); },
+  't-start': () => startTimer(), 't-pause': () => { timer.left = left(); timer.endAt = null; saveTimer(); drawTimer(); }, 't-reset': el => resetTimer(!!el.closest('#pbar')),
+  'focus-on': el => startOn(el.dataset.kind, idOf(el)), 'ask-yes': el => answerAsk(true, el.getBoundingClientRect()), 'ask-no': () => answerAsk(false),
   month: el => { const n = +el.dataset.n; month = n ? addMonths(month, n) : ymd().slice(0, 7); render(); },
   'tx-type': el => { const v = el.dataset.v, f = el.closest('form'); ui.drafts['tx-type'] = v; saveUi();   // no redraw, so a chosen date stays
     $$('[data-act=tx-type]', f).forEach(b => b.setAttribute('aria-pressed', b === el));
@@ -2728,7 +2778,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if ('keep' in t.dataset) { ui.drafts[t.id] = t.value; saveUi(); }
   if (t.id === 'n-search') { search = t.value; $('#note-list').innerHTML = noteList(); }
-  if (t.id === 't-label') { timer.label = t.value; saveTimer(); }
+  if (t.id === 't-label') { timer.label = t.value; timer.ref = null; saveTimer(); }   // your own words: no longer about that block
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'q-note' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
 
@@ -2795,21 +2845,105 @@ function beep() { if (!audio || !setting('focus', { sound: true }).sound) return
 function tick() {
   if (timer.endAt && Date.now() >= timer.endAt) {
     const end = new Date(timer.endAt), id = 'focus-' + timer.endAt, m = timer.mins, label = timer.label;   // same id in every tab, so it is never counted twice
-    timer.endAt = timer.left = null; saveTimer(); beep();
+    timer.endAt = timer.left = null; askAfter(end, m); saveTimer(); beep();
     if (!items.has(id)) { commit(() => put('session', { date: ymd(end), at: hm(end), minutes: m, label }, id)); toast(`${m} minutes done${label ? ': ' + short(label) : ''}`); const r = ($('#t-ring') || $('#nav-focus'))?.getBoundingClientRect(); if (r?.width) burst(r); } else render();
   }
   if (timer.endAt) drawTimer();
 }
 let ctlState = '';
 function drawTimer() {
-  const l = left(), s = Math.ceil(l / 1000), txt = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`, st = timer.endAt ? 'run' : timer.left != null ? 'pause' : 'idle';
+  const l = left(), txt = clock(l), st = timer.endAt ? 'run' : timer.left != null ? 'pause' : 'idle';
   document.title = st === 'run' ? `${txt} · Focus` : `${PAGES[page].t} · Dashboard`;
   const n = $('#nav-focus'); if (n) { n.textContent = st === 'idle' ? 'Focus' : txt; n.classList.toggle('on', st !== 'idle'); }
+  drawBar();
   const box = $('#t-ring'); if (!box) { ctlState = ''; return; }
   $('#t-left').textContent = txt; $('#t-state').textContent = { run: 'Focusing', pause: 'Paused', idle: 'Ready' }[st];
   const c = 2 * Math.PI * 90, fg = $('.fg', box); fg.style.strokeDashoffset = c * (1 - l / total()); fg.style.transition = 'none';
   if (!$('#t-ctl').children.length || ctlState !== st) { ctlState = st; $('#t-ctl').innerHTML = (st === 'run' ? `<button class="btn pri" data-act="t-pause">${ic('pause')}Pause</button>` : `<button class="btn pri" data-act="t-start">${ic('play')}${st === 'pause' ? 'Continue' : 'Start'}</button>`) + `<button class="btn" data-act="t-reset" ${st === 'idle' ? 'disabled' : ''}>${ic('reset')}Reset</button>`; }
 }
+
+/* ============================================================
+   Timer and music on every page. A small bar in the corner,
+   outside #page, so redraws leave it alone. A part is only
+   rebuilt when something in it changes, and the countdown is
+   written in by itself, so a press is never lost.
+   ============================================================ */
+const clock = ms => { const s = Math.ceil(ms / 1000); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+let heard = 0;   // when music was last playing, so a paused song stays in reach for a while
+
+/* what a timer was started for, as it is now. null = gone, undefined = a Google block that is not loaded */
+const aimed = r => r.id.startsWith('g:') ? gFind(r.id) : get(r.id)?.data || null;
+const timedName = d => String(d.title || '').slice(0, 120);
+function startOn(t, id) {
+  const d = aimed({ id }); if (!d) return;
+  if (timer.ref?.id === id && timer.endAt) return toast(`Already timing "${short(d.title)}"`, { ms: 3000 });
+  const old = timer.endAt || timer.left != null ? { ...timer } : null;
+  Object.assign(timer, { ref: { t, id, title: timedName(d) }, label: timedName(d), endAt: null, left: null, ask: null });
+  startTimer();
+  const input = $('#t-label'); if (input) input.value = timer.label;
+  toast(`${timer.mins} minutes for "${short(d.title)}"`, old ? { undo: () => { timer = old; saveTimer(); render(); } } : { ms: 3000 });
+}
+/* the time is up: remember to ask whether the block or task is done. The question waits until it is answered. */
+function askAfter(end, mins) {
+  const r = timer.ref; if (!r) return;
+  timer.ref = null; if (timer.label === r.title) timer.label = '';   // the next session is not about it unless you say so
+  const d = aimed(r); if (d !== null && !d?.done && Date.now() - end < 12 * 36e5) timer.ask = { ...r, mins };
+}
+function answerAsk(done, at) {
+  const a = timer.ask; if (!a) return; timer.ask = null; saveTimer();
+  if (done) {
+    const d = aimed(a);
+    if (d === undefined) toast('That block is not loaded. Tick it in the calendar.');
+    else if (d && !d.done) a.t === 'task' ? tickTask(a.id, at) : tickEvent(a.id, at, `Done: "${short(d.title)}"`);
+  }
+  drawBar();
+}
+function resetTimer(undoable) {
+  const old = { ...timer };
+  if (timer.ref && timer.label === timer.ref.title) timer.label = '';
+  timer.ref = timer.left = timer.endAt = null; saveTimer();
+  const input = $('#t-label'); if (input) input.value = timer.label;
+  drawTimer();
+  if (undoable) toast('Timer reset', { undo: () => { timer = old; saveTimer(); render(); } });
+}
+
+function barAsk() {
+  const a = timer.ask; if (!a) return '';
+  return `<div class="pb-part pb-ask"><span class="pb-text"><b title="${esc(a.title)}">Is "${esc(a.title)}" done?</b><small>${a.mins} minutes finished</small></span><button class="btn sm pri" data-act="ask-yes" data-k="ask-yes">Yes, done</button><button class="btn sm" data-act="ask-no" data-k="ask-no">Not yet</button></div>`;
+}
+function barTimer() {
+  const run = !!timer.endAt; if (page === 'focus' || !(run || timer.left != null)) return '';
+  return `<div class="pb-part"><button class="pb-text pb-time" data-act="go" data-p="focus" data-k="pb-timer" title="Open the timer"><b id="pb-time"></b><small>${run ? '' : 'Paused · '}${esc(timer.label || 'Focus')}</small></button>${run ? spBtn('t-pause', 'pause', 'Pause the timer') : spBtn('t-start', 'play', 'Continue the timer') + spBtn('t-reset', 'reset', 'Reset the timer')}</div>`;
+}
+/* The song, on every page but Spotify's own. Sonos's and Spotify's names stay with what they told us. */
+function barMusic() {
+  const s = SPD.state, it = s?.item;
+  if (page === 'spotify' || !spOn() || !it || !(s.is_playing || Date.now() - heard < 10 * 60000)) return '';
+  const shut = !!s.device?.is_restricted && !s.sonos, no = s.sonos ? {} : s.actions?.disallows || {};
+  return `<div class="pb-part">${spLink(it, spArt(it.album?.images || it.images))}<button class="pb-text" data-act="go" data-p="spotify" data-k="pb-song" title="${shut ? esc(spShut(s.device)) : 'Open Spotify'}"><b>${s.is_playing ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}${esc(it.name)}</b><small>${[spBy(it), s.own ? 'from Sonos' : 'Spotify'].filter(Boolean).map(esc).join(' · ')}</small></button>
+    ${spBtn('sp-prev', 'skipprev', 'Previous', shut || no.skipping_prev ? 'disabled' : '')}${spBtn('sp-toggle', s.is_playing ? 'pause' : 'play', s.is_playing ? 'Pause the music' : 'Play the music', shut ? 'disabled' : '')}${spBtn('sp-next', 'skipnext', 'Next', shut || no.skipping_next ? 'disabled' : '')}</div>`;
+}
+function drawBar() {
+  if (SPD.state?.is_playing) heard = Date.now();
+  if (timer.ask) { const d = aimed(timer.ask); if (d === null || d?.done) { timer.ask = null; saveTimer(); } }   // ticked or deleted elsewhere
+  let changed = false;
+  for (const [id, make] of [['pb-ask', barAsk], ['pb-timer', barTimer], ['pb-music', barMusic]]) {
+    const el = document.getElementById(id), html = make(); if (el._h === html) continue;
+    const a = el.contains(document.activeElement) ? document.activeElement.dataset.k : '', fresh = !el.firstChild;
+    el.innerHTML = html; el._h = html; changed = true;
+    if (a) $(`[data-k="${a}"]`, el)?.focus({ preventScroll: true });
+    if (fresh && html && moving()) play(el, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 300);
+    if (id === 'pb-music') { const song = SPD.state?.item?.name, box = $('.pb-text', el); if (!fresh && box && el._song !== song && moving()) play(box, [{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }], 450); el._song = song; }
+  }
+  const t = $('#pb-time'); if (t) t.textContent = clock(left());
+  if (changed) barRoom();
+}
+/* the page and the messages move up by as much as the bar takes */
+function barRoom() {
+  const h = $('#pbar').offsetHeight;
+  document.body.classList.toggle('has-pbar', !!h); document.body.style.setProperty('--pbar-h', h + 'px');
+}
+addEventListener('resize', barRoom);
 
 /* ============================================================
    Drag and drop with mouse, pen and touch (press and hold)
@@ -2903,7 +3037,7 @@ addEventListener('storage', e => {   // changed in another tab
   if (e.key === K.items) { items = readItems(); if (!D) render(); }
   if (e.key === S.auth) { session = readJson(S.auth); setSync(session ? 'on' : 'off'); soon(); }
   if (e.key === S.spotify) { sp = readJson(S.spotify); if (page === 'spotify') redraw(); }
-  if (e.key === K.timer) { timer = load(K.timer, { mins: 25, endAt: null, left: null, label: '' }); if (!D && !document.activeElement?.matches?.('input,textarea')) render(); }
+  if (e.key === K.timer) { timer = load(K.timer, { mins: 25, endAt: null, left: null, label: '' }); if (!D && !document.activeElement?.matches?.('input,textarea')) render(); else drawBar(); }
 });
 items = readItems();
 const back = new URLSearchParams(location.search);

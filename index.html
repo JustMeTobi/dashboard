@@ -494,9 +494,40 @@ input[type=range]:disabled{cursor:default;opacity:.5}
 .sp-play{width:54px;height:54px;border-radius:50%;padding:0}
 .sp-play svg.i{width:22px;height:22px}
 .sp-vol{display:flex;align-items:center;gap:10px;color:var(--ink-2)}
-.sp-dev{width:100%;text-align:left}
-.sp-dev[aria-pressed=true]{background:var(--accent-soft)}
-.sp-dev:disabled{opacity:.5;cursor:default}
+.places{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.place{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--glass-2);font-weight:600;font-size:13px}
+.place:hover{background:var(--glass-3)}
+.place small{font-weight:500;color:var(--ink-3)}
+.place svg.i{width:16px;height:16px;flex:none}
+.place[aria-pressed=true]{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+.place[aria-pressed=true] small{color:inherit;opacity:.75}
+.place:disabled{opacity:.5;cursor:default}
+.place[aria-pressed=true]:disabled{opacity:1}
+.row.sp-head{justify-content:space-between;gap:10px}
+.card[hidden]{display:none}
+.grid.no-up>.card[data-id="sp-now"]:not(.sized){grid-column:1/-1}
+.sp-head{margin:2px 0 10px}
+.sp-types{margin-bottom:12px;flex-wrap:wrap}
+.sp-foot{margin-top:12px;gap:10px;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:16px 14px;align-content:start}
+.tile{min-width:0}
+.tile-art{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;margin-bottom:7px;border:0;border-radius:var(--r-s);overflow:hidden;background:var(--well)}
+.tile-art .art,.tile-art .art.big{width:100%;height:100%;object-fit:cover;border-radius:0}
+.tile-art i{position:absolute;right:8px;bottom:8px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);opacity:0;transition:opacity .16s}
+.tile-art:hover i,.tile-art:focus-visible i{opacity:1}
+@media (hover:none){.tile-art i{opacity:.92}}
+.tile b,.tile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+.tile small{font-size:12px;color:var(--ink-3)}
+.tile b a{color:inherit;text-decoration:none}
+.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-content:start}
+.fav{display:flex;align-items:center;gap:11px;min-width:0;text-align:left;padding:10px 14px 10px 10px;border-radius:var(--r-m);border:1px solid var(--line);background:var(--glass-2)}
+.fav:hover{background:var(--glass-3)}
+.fav:disabled{opacity:.5;cursor:default}
+.fav>svg.i{flex:none;width:34px;height:34px;padding:9px;border-radius:50%;background:var(--accent);color:var(--accent-ink)}
+.fav span{min-width:0}
+.fav b,.fav small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fav small{font-size:12px;color:var(--ink-3)}
+.sp-songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));column-gap:18px;align-content:start}
 
 /* ---------- QuestFit ---------- */
 .qf-bar{margin-top:12px;font-size:14px}
@@ -513,6 +544,38 @@ input[type=range]:disabled{cursor:default;opacity:.5}
 p.row{flex-wrap:wrap}
 .qf-check,.qf-check:hover{border-color:var(--ink-3);cursor:default}
 .qf-check[aria-pressed=true]{border-color:var(--accent)}
+.qfw{display:flex;align-items:center;gap:14px}
+.qf-art{width:112px;height:auto;flex:none;image-rendering:pixelated}
+.qfw-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.qfw-info p{margin:0}
+.brief-qf{display:flex;flex-direction:column}
+.brief-qf .qfw{align-items:flex-start;gap:10px}
+.brief-qf .qf-art{width:92px;margin-left:-8px}
+.brief-qf ul{flex:1;min-width:0}
+.qf-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:auto 0 0;padding-top:8px}
+@media (min-width:1281px){.brief:not(.slim).five{grid-template-columns:minmax(150px,.7fr) 1.15fr 1fr 1.2fr 1.15fr}}
+@media (min-width:761px) and (max-width:1280px){.brief:not(.slim)>.brief-qf{grid-column:span 2}}
+/* the Penalty Zone: the one thing that may not be missed */
+.pz{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding:16px 22px;border-radius:var(--r-l);background:var(--coral)}
+.pz>svg.i{width:30px;height:30px;flex:none;color:var(--warn)}
+.pz-text{flex:1 1 220px;min-width:0;display:grid;gap:2px}
+.pz-text b{font-size:19px;overflow-wrap:anywhere}
+.pz-btns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* boxes with a size of their own */
+.card.sized{grid-column:span var(--w)!important}
+.card.tall{height:var(--h)}
+.card.tall>.card-b{overflow:auto;min-height:0;max-height:none;overscroll-behavior:contain}
+.card.tall>.card-b .scroll{max-height:none!important}   /* one scroll per box, and a taller box shows more */
+.grid.pack>.card{align-self:start}
+.grid.packed{grid-auto-rows:4px;row-gap:0!important}
+.rs{position:absolute;right:7px;bottom:7px;width:24px;height:24px;padding:5px;border:0;background:none;color:var(--ink-3);cursor:nwse-resize;touch-action:none;opacity:0;transition:opacity .2s;border-radius:8px}
+.rs svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.card:hover>.rs,.rs:focus-visible{opacity:.85}
+.rs:hover{background:var(--glass-2)}
+body.sizing{cursor:nwse-resize;user-select:none}
+body.sizing .card{transition:none}
+@media (hover:none){.rs{opacity:.5}}
 
 /* ---------- sizes ---------- */
 @media (max-width:1280px){
@@ -536,6 +599,9 @@ p.row{flex-wrap:wrap}
   .grid{gap:12px}
   .card-h .quiet{opacity:1}
   .card,.s3,.s3.keep,.s4,.s5,.s6,.s7,.s8,.s9{grid-column:span 12}
+  .card.sized{grid-column:span 12!important}
+  .card.tall{height:auto}
+  .rs{display:none}
   .card{padding:15px 15px 17px;border-radius:calc(var(--r-l) * .8)}
   .card.half{grid-column:span 6}
   .half .big{font-size:clamp(19px,6vw,26px);white-space:nowrap}
@@ -774,7 +840,9 @@ const P = {
   sun: '<circle cx="12" cy="12" r="3.800"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>',
   moon: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
   screen: '<rect x="3.500" y="4.500" width="17" height="12" rx="2.500"/><path d="M9 20h6M12 16.500V20"/>',
-  search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4 4"/>'
+  search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4 4"/>',
+  speaker: '<rect x="6" y="3.500" width="12" height="17" rx="3"/><circle cx="12" cy="14.500" r="3.200"/><path d="M12 7.500h.01" stroke-width="2.800"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.800"/><path d="M11 18h2"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
@@ -959,10 +1027,10 @@ async function sync() {
     setSync('on');
   } catch (e) {
     setSync(!session ? 'off' : e instanceof TypeError ? 'offline' : 'error', e.message);
-  } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } if (page === 'quest') qfLoad(); gLoad(); }
+  } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } qfLoad(); gLoad(); }
 }
 function soon() { clearTimeout(soonT); if (session) soonT = setTimeout(sync, 1200); }
-function redraw() { if (typeof D !== 'undefined' && (D || menuEl)) return setTimeout(redraw, 600); render(); }
+function redraw() { if (typeof D !== 'undefined' && (D || menuEl || sizing)) return setTimeout(redraw, 600); render(); }
 
 const chipText = () => ({ off: 'Sign in to sync', on: 'Synced', offline: 'Offline', error: 'Sync problem' })[syncState];
 const chip = () => `<button class="btn sm sync ${syncState === 'on' ? 'on' : syncState === 'off' ? '' : 'warn'}" id="sync-chip" data-act="sync" title="${chipText()}" aria-label="${chipText()}">${ic('cloud')}<span>${chipText()}</span></button>`;
@@ -1578,26 +1646,43 @@ async function qfBasic(save, user) {   // if the above fails: what can be read d
 async function qfLoad(force) {
   if (qfBusy || !session) return;
   qfBusy = true;
-  const before = JSON.stringify([qfMine(), qfError]);
+  const before = JSON.stringify(qfMine()), errBefore = qfError;
   try {
     const user = session.user, mine = qfMine(), where = `/rest/v1/saves?user_id=eq.${user}`;
     const [head] = await api(where + '&select=updated_at');
     if (!head) qf = { user, none: true };
-    else if (force || !mine?.view || mine.basic || mine.at !== head.updated_at) {
+    else if (force || !mine?.view || mine.basic || mine.v !== 2 || mine.at !== head.updated_at) {
       const [row] = await api(where + '&select=data,updated_at');
       let view, basic = false;
       try { view = await qfRules(row.data); } catch { view = await qfBasic(row.data, user); basic = true; }
-      qf = { user, at: row.updated_at, view, basic };
+      qf = { user, at: row.updated_at, view, basic, v: 2 };
     }
     if (readJson(S.auth)?.user !== user) return;   // signed out while this was loading
     qfError = ''; writeJson(S.questfit, qf);
   } catch (e) { qfError = e instanceof TypeError ? 'offline' : 'error'; }
   finally {
     qfBusy = false;
-    if (page === 'quest' && (force || JSON.stringify([qfMine(), qfError]) !== before)) redraw();
+    if (JSON.stringify(qfMine()) !== before || (page === 'quest' && (force || qfError !== errBefore))) redraw();   // other pages show the Penalty Zone and the hero too
   }
 }
 
+/* The character is a picture made by the worker. Anything else is not shown. */
+const qfArt = (v, cls = '') => /^data:image\/svg\+xml;charset=utf-8,[^"<>\s]+$/.test(v?.art || '') ? `<img class="qf-art ${cls}" src="${v.art}" alt="Your QuestFit character">` : '';
+/* The open Penalty Zone, if today's save has one. */
+function qfZone() { const v = qfMine()?.view; return v?.zone && v.day?.key === ymd() ? { ...v.zone, late: Date.now() > v.zone.until } : null; }
+function zoneBanner() {
+  const z = qfZone(); if (!z) return '';
+  const min = Math.max(0, Math.round((z.until - Date.now()) / 60000));
+  return `<section class="pz tone" aria-label="QuestFit Penalty Zone">${ic('alert')}<div class="pz-text"><div class="label">Penalty Zone</div><b>${esc(z.title)}</b><small>${z.late ? 'The time ran out. Open QuestFit to see what happened.' : `Before ${hm(new Date(z.until))}, ${min >= 60 ? `${Math.floor(min / 60)} h ` : ''}${min % 60} min left`}</small></div><div class="pz-btns"><button class="btn sm" data-act="qf-refresh">Check again</button>${qfOpen()}</div></section>`;
+}
+/* In the daily briefing: the hero and what is still to do today. */
+function qfTile() {
+  const q = qfMine(), v = q?.view; if (!v) return '';
+  const day = v.day && v.day.key === ymd() ? v.day : null, left = day ? day.quests.filter(x => !x.done) : [];
+  const waiting = v.system && v.day && !v.day.met && !v.day.rest && !v.day.sick ? ' The last goal was not reached, so a Penalty Zone may be waiting.' : '';
+  const line = q.basic ? "Open QuestFit to see today's quests." : !day ? `Not opened today. Open it to get today's quests.${waiting}` : day.rest ? 'Rest day' : !left.length ? 'All quests done today' : '';
+  return `<div class="brief-qf"><div class="label">QuestFit${left.length ? `, ${left.length} to do` : ''}</div><div class="qfw">${qfArt(v)}<ul>${left.slice(0, 3).map(x => `<li><b title="${esc(x.title)}">${esc(x.title)}</b></li>`).join('')}${left.length > 3 ? `<li class="none">and ${left.length - 3} more</li>` : ''}${line ? `<li class="none">${line}</li>` : ''}</ul></div><p class="qf-foot"><span class="muted small">${v.level == null ? '' : `Level ${v.level} · `}${num(v.streak)} day streak</span>${qfOpen()}</p></div>`;
+}
 const qfWhen = iso => { const d = new Date(iso); return ymd(d) === ymd() ? 'at ' + hm(d) : shortDate(ymd(d)) + ' at ' + hm(d); };
 function qfStatus() {
   const q = qfMine(); if (!q?.view) return session ? '' : 'Read only';
@@ -1615,8 +1700,8 @@ function qfCards() {
   if (!v) return one('QuestFit', qfNote(qfError === 'offline' ? 'No connection. Your hero shows up once you are online.' : qfError ? 'Could not reach QuestFit right now. It is tried again shortly.' : 'Getting your hero…'));
   const day = v.day && v.day.key === ymd() ? v.day : null, boss = v.boss && v.boss.week === monday(ymd()) ? v.boss : null;
   const actions = () => `<button class="btn sm" data-act="qf-refresh">Refresh</button>${qfOpen()}`;
-  const hero = card('qf-hero', 'Hero', !q.basic && day ? 's4' : 's6', () => `<div class="big">${v.level == null ? '' : `<small>Level</small> ${v.level} `}</div>
-    <p><b>${esc(v.name)}</b><br><span class="muted">${esc([v.hunter, v.rank].filter(Boolean).join(' · '))}</span></p>
+  const hero = card('qf-hero', 'Hero', !q.basic && day ? 's4' : 's6', () => `<div class="qfw">${qfArt(v)}<div class="qfw-info"><div class="big">${v.level == null ? '' : `<small>Level</small> ${v.level} `}</div>
+    <p><b>${esc(v.name)}</b><br><span class="muted">${esc([v.hunter, v.rank].filter(Boolean).join(' · '))}</span></p></div></div>
     ${v.need ? qfBar('XP', v.xp, v.need, 'c-xp') : ''}${v.maxHp ? qfBar('HP', v.hp, v.maxHp, 'c-hp') : ''}
     <div class="stats3 qf-stats"><div><div class="label">Streak</div><div class="big">${num(v.streak)}<small> ${v.streak === 1 ? 'day' : 'days'}</small></div></div><div><div class="label">Coins</div><div class="big">${num(v.coins)}</div></div>${v.maxHp || v.hp == null ? '' : `<div><div class="label">HP</div><div class="big">${v.hp}</div></div>`}</div>
     ${q.basic ? '<p class="muted small">Only some numbers can be shown right now. Level and rank come from your friends card.</p>' : day || !v.day ? '' : `<p class="muted small">HP and streak are as of ${shortDate(v.day.key)}. They can change when you open QuestFit.</p>`}`, actions);
@@ -1762,28 +1847,43 @@ function soMatch(name) {
   const l = SO.data?.speakers || [], one = String(name || '').replace(/ \+ \d+$/, '');
   return l.find(g => g.name === name) || l.find(g => g.players?.includes(one)) || null;
 }
+/* Where the music is: a Sonos speaker, or a device Spotify controls. A place picked by hand ("spotify" or a speaker)
+   counts until the music itself moves. */
+function spWhere() {
+  const s = SPD.state, l = SO.data?.connected ? SO.data.speakers : [], by = id => l.find(g => g.id === id);
+  const sonos = SPD.pick === 'spotify' ? null : by(SPD.pick) || (s?.sonos && (by(s.sonos) || { id: s.sonos, name: s.device?.name })) || (s?.device?.is_restricted && soMatch(s.device.name)) || null;
+  return { sonos: sonos || null, device: s?.sonos ? null : s?.device || null };
+}
+const soPlaying = r => r.state === 'PLAYBACK_STATE_PLAYING' || r.state === 'PLAYBACK_STATE_BUFFERING';
 /* What Spotify said, with what Sonos knows better: playing or not, position, volume, shuffle and repeat.
    Music that Sonos started itself (a favourite) is unknown to Spotify, so then the song comes from Sonos too. */
 async function soOver(s) {
   const mine = SPD.state?.sonos ? SPD.state : null, was = s?.item ? s : mine || s;   // Spotify may go quiet about a paused speaker
-  const closed = !!was?.device?.is_restricted, quiet = !s?.is_playing;
-  if (!session || !(closed || (quiet && ui.sonos))) return s;
+  const closed = !!was?.device?.is_restricted, quiet = !s?.is_playing, picked = SPD.pick === 'spotify' ? null : SPD.pick;
+  // Sonos is asked when the music is (or may be) on a speaker, or you picked one
+  if (!session || (SPD.pick === 'spotify' && !closed) || !(picked || closed || (quiet && (ui.sonos || page === 'spotify')))) return s;
   // away from the Spotify page, Sonos is only asked when the music is on a speaker, plus once to find what Sonos started itself
-  if (page !== 'spotify' && !closed && SPD.soChecked) return s;
+  if (page !== 'spotify' && !closed && !picked && SPD.soChecked) return s;
   SPD.soChecked = true;
   if (SO.user !== session.user) soReset();
   if (!SO.data || Date.now() - SO.at > 60000) await soLoad();
   if (!SO.data?.connected) return s;
-  const named = closed ? soMatch(was.device.name) : null, g = (quiet && SO.data.speakers.find(x => x.id === ui.sonos)) || named; if (!g) return s;
+  const l = SO.data.speakers, by = id => l.find(x => x.id === id), named = closed ? soMatch(was.device.name) : null;
   try {
-    const r = await soCall('now', { group: g.id }); SO.error = '';
-    const going = r.state === 'PLAYBACK_STATE_PLAYING' || r.state === 'PLAYBACK_STATE_BUFFERING';
-    if (!closed && !going && mine?.sonos !== g.id) return s;   // nothing is on there: leave Spotify's picture
+    let g = by(picked) || (quiet && by(ui.sonos)) || named, r = g && await soCall('now', { group: g.id });
+    // nothing there? now and then, look whether another speaker is playing (something started in the Sonos app)
+    if (!picked && !closed && page === 'spotify' && !(r && soPlaying(r)) && Date.now() - SPD.looked > 30000) {
+      SPD.looked = Date.now();
+      for (const x of l.filter(x => x !== g).slice(0, 3)) { const y = await soCall('now', { group: x.id }); if (soPlaying(y)) { g = x; r = y; break; } }
+    }
+    if (!g) return s;
+    SO.error = '';
+    if (!picked && !closed && !soPlaying(r) && mine?.sonos !== g.id) return s;   // nothing is on there: leave Spotify's picture
     const known = named?.id === g.id && was.item && (!r.title || r.title === was.item.name);
-    if (!known && !r.title) return s;
-    if (ui.sonos !== g.id) { ui.sonos = g.id; saveUi(); }   // the speaker you used last, for favourites
-    const base = known ? was : { own: true, item: { type: 'track', name: r.title, artists: r.artist ? [{ name: r.artist }] : [], duration_ms: r.duration }, device: { name: g.name, type: 'Speaker', is_restricted: true, is_active: true } };
-    return { ...base, sonos: g.id, is_playing: going, progress_ms: r.position ?? base.progress_ms ?? 0, shuffle_state: r.shuffle, repeat_state: r.repeat,
+    if (!picked && !known && !r.title) return s;
+    if ((picked || soPlaying(r)) && ui.sonos !== g.id) { ui.sonos = g.id; saveUi(); }   // the speaker used last
+    const base = known ? was : { own: true, item: r.title ? { type: 'track', name: r.title, artists: r.artist ? [{ name: r.artist }] : [], duration_ms: r.duration } : null, device: { name: g.name, type: 'Speaker', is_restricted: true, is_active: true } };
+    return { ...base, sonos: g.id, is_playing: soPlaying(r), progress_ms: r.position ?? base.progress_ms ?? 0, shuffle_state: r.shuffle, repeat_state: r.repeat,
       device: { ...base.device, volume_percent: r.volume, supports_volume: r.volume != null && !r.fixed } };
   } catch (e) {
     SO.error = soProblem(e); if (e.code === 'gone' || e.code === 'reconnect') { SO.data = null; SO.at = 0; }
@@ -1802,10 +1902,7 @@ function soFavs() {
     catch (e) { so.favError = soProblem(e); }
   })().finally(() => { so.favBusy = null; if (so === SO) spPaint(); });
 }
-function soPick() {
-  const l = SO.data?.speakers || [];
-  return [SO.pick, SPD.state?.sonos, ui.sonos].map(id => l.find(g => g.id === id)).find(Boolean) || l[0] || null;
-}
+const soPick = () => spWhere().sonos;
 function soFavHtml() {
   const d = SO.data, say = t => `<p class="muted small">${t}</p>`, failed = SO.favError || (d ? '' : SO.error);
   const err = failed ? `<p class="err" role="alert">${esc(failed)}</p>` : '';
@@ -1813,16 +1910,16 @@ function soFavHtml() {
   if (!d) return failed ? err + again : empty('Asking Sonos…');
   if (d.owner === false) return say('Sonos is only set up for the owner of this dashboard.');
   if (!d.connected) return d.ready ? say('Connect Sonos to start your favourites from here.') + '<div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="so-connect" data-k="so-connect-fav">Connect Sonos</button></div>' : say('Sonos is not set up.');
-  const f = SO.favorites, on = soPick();
+  const f = SO.favorites, on = soPick(), typed = SPD.filter.trim(), need = typed.toLowerCase();
   if (!f) return failed ? err + again : empty('Getting your favourites…');
-  const speakers = f.length && d.speakers.length > 1 ? `<div class="seg" style="margin-bottom:10px;flex-wrap:wrap">${d.speakers.map((g, i) => `<button data-act="so-speaker" data-v="${esc(g.id)}" data-k="spk${i}" aria-pressed="${g.id === on?.id}">${esc(g.name)}</button>`).join('')}</div>` : '';
-  const rows = f.map((x, i) => `<div class="li sp-row"><span class="art">${ic('spotify')}</span><span class="main"><b>${esc(x.name)}</b><small>${esc(x.from || 'Sonos favourite')}</small></span><button class="ib" data-act="so-start" data-i="${i}" data-k="fav${i}" title="Play" aria-label="Play ${esc(x.name)}" ${on ? '' : 'disabled'}>${ic('play')}</button></div>`).join('');
-  return err + speakers + (f.length ? `<div class="list scroll">${rows}</div>` : empty('No favourites yet. In the Sonos app, save a playlist as a favourite, then press Refresh.'))
-    + `<div class="row" style="margin-top:10px;gap:10px">${again}<span class="muted small">${f.length && on ? `Plays on ${esc(on.name)} · ` : ''}from Sonos</span></div>`;
+  const list = f.map((x, i) => [x, i]).filter(([x]) => !need || (x.name + ' ' + x.from).toLowerCase().includes(need));
+  const tiles = list.map(([x, i]) => `<button class="fav" data-act="so-start" data-i="${i}" data-k="fav${i}" title="Play" aria-label="Play ${esc(x.name)}" ${on ? '' : 'disabled'}>${ic('play')}<span><b>${esc(x.name)}</b><small>${esc(x.from || 'Sonos favourite')}</small></span></button>`).join('');
+  return err + (list.length ? `<div class="favs scroll">${tiles}</div>` : empty(f.length ? `No favourite is called “${esc(typed)}”.` : 'No favourites yet. In the Sonos app, save a playlist as a favourite, then press Refresh.'))
+    + `<div class="row sp-foot">${again}${need ? `<a class="btn sm" href="https://open.spotify.com/search/${encodeURIComponent(typed)}" target="_blank" rel="noopener noreferrer">Find it in the Spotify app</a>` : ''}<span class="muted small">Sonos lets other apps start your favourites only. Add more in the Sonos app. · from Sonos</span></div>`;
 }
 async function soStart(i) {
   const f = SO.favorites?.[i], g = soPick(); if (!f || !g) return;
-  SPD.seq++;
+  SPD.seq++; SPD.pick = g.id;
   try { await soCall('command', { group: g.id, command: 'favorite', value: f.id }); }
   catch (e) { if (e.code === 'gone' || e.code === 'reconnect') { SO.at = 0; soLoad(); } return toast(soProblem(e)); }
   ui.sonos = g.id; saveUi(); SPD.seq++; toast(`Starting ${short(f.name)} on ${g.name}`, { ms: 4000 });
@@ -1867,12 +1964,12 @@ function soHint(d) {
   if (SO.data?.connected === false && SO.data.ready) return say(off + ' If it is a Sonos speaker, connect Sonos to use these buttons.') + `<div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="so-connect" data-k="so-connect">Connect Sonos</button></div>`;
   if (SO.error) return say(off) + `<p class="err" role="alert">${esc(SO.error)}</p>`;
   if (SO.data?.connected && !soMatch(d.name)) return say(off + ` Sonos lists no speaker called ${esc(d.name)}.`);
-  return say(off + ' Use it directly, or move the music to another device under "Play on".');
+  return say(off + ' Use it directly, or move the music to another device above.');
 }
 
 /* What the page knows right now. Nothing of it is saved. */
 let SPD, spFor = '';
-const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
+const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, pick: null, heard: undefined, looked: 0, queue: null, queueFor: '', queueAt: 0, filter: '', results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
 spReset();
 soReset();
 const spTime = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${pad(t % 60)}`; };
@@ -1889,13 +1986,27 @@ function spDeviceList() {
 const spShut = d => `Spotify does not let other apps control ${d.name || 'this device'}.`;
 const spBtn = (act, icon, label, x = '') => `<button class="ib" data-act="${act}" data-k="${act}" title="${label}" aria-label="${label}" ${x}>${ic(icon)}</button>`;
 
-function spNowHtml() {
-  const s = SPD.state, err = SPD.error ? `<p class="err" role="alert">${esc(SPD.error)}</p>` : '';
-  if (s === undefined) return err || empty('Asking Spotify…');
-  if (!s?.item) return err + empty(s?.currently_playing_type === 'ad' ? 'An ad is playing.' : 'Nothing is playing. Start something from a playlist or the search, or open Spotify on one of your devices.');
+const spKind = t => /phone|tablet/i.test(t || '') ? 'phone' : /speaker|avr|cast|audio/i.test(t || '') ? 'speaker' : 'screen';
+/* every place the music can be: Spotify's devices, then the Sonos speakers */
+function spPlacesHtml() {
+  const w = spWhere(), speakers = SO.data?.connected ? SO.data.speakers : [], l = spDeviceList(), here = spHereId;
+  if (!SPD.devices && !speakers.length) return SPD.error ? '' : '<p class="muted small">Looking for your devices…</p>';
+  const chip = (on, attr, icon, name, off, cls = '') => `<button class="place ${cls}" ${attr} aria-pressed="${on}" ${off ? 'disabled' : ''}>${ic(icon)}<span>${name}</span></button>`;
+  const spot = l.map((d, i) => d.is_restricted && speakers.length && soMatch(d.name) ? '' : chip(!w.sonos && !!d.is_active && !SPD.state?.sonos, `data-act="sp-device" data-k="dev${i}" data-i="${i}" title="${d.is_restricted ? 'Cannot be controlled from here' : esc(d.type)}"`, spKind(d.type), esc(d.id === here ? 'This window' : d.name), d.is_restricted || !d.id, 'sp-dev')).join('');
+  const sonos = speakers.map((g, i) => chip(w.sonos?.id === g.id, `data-act="so-speaker" data-v="${esc(g.id)}" data-k="spk${i}"`, 'speaker', `${esc(g.name)} <small>Sonos</small>`)).join('');
+  const own = matchMedia('(pointer: coarse)').matches || here ? '' : `<button class="place" data-act="sp-here" data-k="sp-here" title="Plays in this browser tab, with Spotify's own player" ${spSdkBusy ? 'disabled' : ''}>${ic('play')}<span>${spSdkBusy ? 'Starting…' : 'Play in this window'}</span></button>`;
+  // (under a closed speaker the hint already has this button)
+  const link = session && SO.data?.ready && SO.data.connected === false && !SPD.state?.device?.is_restricted ? `<button class="place" data-act="so-connect" data-k="so-connect-place">${ic('speaker')}<span>Connect Sonos</span></button>` : '';
+  return `<div class="places" role="group" aria-label="Where the music plays">${spot}${sonos}${own}${link}</div>`;
+}
+function spSongHtml() {
+  const s = SPD.state, w = spWhere();
+  if (s === undefined) return empty(w.sonos ? 'Asking Sonos…' : 'Asking Spotify…');
+  if (w.sonos && s?.sonos !== w.sonos.id) return empty(`Asking ${esc(w.sonos.name)}…`);
+  if (!s?.item) return empty(s?.currently_playing_type === 'ad' ? 'An ad is playing.' : w.sonos ? `Nothing is playing on ${esc(w.sonos.name)}. Start one of your favourites below.` : 'Nothing is playing. Start a playlist below, or open Spotify on one of your devices.');
   const it = s.item, d = s.device, shut = !!d?.is_restricted && !s.sonos, no = s.sonos ? {} : s.actions?.disallows || {}, images = it.album?.images || it.images;
   const vol = d && d.supports_volume !== false && !shut && d.volume_percent != null;
-  return `${err}<div class="sp-now">${spArt(images, 'big')}<div class="sp-main">
+  return `<div class="sp-now">${spArt(images, 'big')}<div class="sp-main">
     <p class="sp-title">${s.is_playing ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}${spLink(it, esc(it.name))}</p><p class="muted">${esc(spBy(it))}</p>
     <p class="muted small">On ${esc(d?.name || 'your device')}${s.sonos ? ', controlled through Sonos' : ''} · from ${s.own ? 'Sonos' : 'Spotify'}</p></div></div>
     <input type="range" class="sp-seek" id="sp-seek" data-k="seek" min="0" max="${it.duration_ms || 0}" step="1000" value="0" aria-label="Position in the song" ${no.seeking || shut || !it.duration_ms ? 'disabled' : ''}>
@@ -1907,41 +2018,67 @@ function spNowHtml() {
       ${spBtn('sp-repeat', 'repeat', { off: 'Repeat is off', context: 'Repeating the list', track: 'Repeating this song' }[s.repeat_state] || 'Repeat', `aria-pressed="${s.repeat_state !== 'off'}" ${shut ? 'disabled' : ''}`)}${s.repeat_state === 'track' ? '<small class="muted">1</small>' : ''}</div>
     ${shut ? soHint(d) : vol ? `<label class="sp-vol">${ic('volume')}<span class="sr">Volume</span><input type="range" id="sp-vol" data-k="vol" min="0" max="100" value="${d.volume_percent}"></label>` : `<p class="muted small">The volume of ${esc(d?.name || 'this device')} can only be changed on the device itself.</p>`}`;
 }
-function spDevHtml() {
-  if (!SPD.devices && SPD.error) return empty('Your devices could not be fetched yet.');
-  const l = SPD.devices && spDeviceList(), here = spHereId;
-  const own = matchMedia('(pointer: coarse)').matches || here ? '' : `<button class="btn sm" data-act="sp-here" data-k="sp-here" ${spSdkBusy ? 'disabled' : ''}>${ic('play')}${spSdkBusy ? 'Starting…' : 'Play in this window'}</button>`;
-  return (!l ? empty('Looking for your devices…') : l.length ? `<div class="list">${l.map((d, i) => `<button class="li sp-dev" data-act="sp-device" data-k="dev${i}" data-i="${i}" ${d.is_restricted || !d.id ? 'disabled' : ''} aria-pressed="${!!d.is_active}"><span class="main"><b>${esc(d.id === here ? 'This window' : d.name)}</b><small>${esc(d.type)}${d.is_restricted ? d.is_active && SPD.state?.sonos ? ', controlled through Sonos' : ', cannot be controlled from here' : ''}</small></span>${d.is_active ? '<span class="tag go">Active</span>' : ''}</button>`).join('')}</div>` : empty('No device is open. Open Spotify on your phone or PC and it shows up here.'))
-    + (own ? `<div class="row" style="margin-top:12px">${own}</div><p class="muted small" style="margin-top:6px">Plays the music in this browser tab, with Spotify's own player.</p>` : '');
+const spNowHtml = () => `<div id="sp-dev">${spPlacesHtml()}</div>${SPD.error ? `<p class="err" role="alert">${esc(SPD.error)}</p>` : ''}${SPD.state === undefined && SPD.error ? '' : spSongHtml()}`;
+/* what comes after this song */
+function spUpHtml() {
+  const s = SPD.state, w = spWhere();
+  if (!s?.item || (w.sonos && (s.own || s.sonos !== w.sonos.id))) return empty('Nothing is queued.');
+  const q = SPD.queue; if (!q) return empty('Getting what comes next…');
+  return q.length ? `<div class="list scroll">${q.slice(0, 10).map(x => `<div class="li sp-row">${spArt(x.album?.images || x.images)}<span class="main"><b>${spLink(x, esc(x.name))}</b><small>${esc(spBy(x))}</small></span></div>`).join('')}</div>` : empty('Nothing is queued.');
 }
+/* no empty box: "Up next" goes away when there is nothing it could show (no song, or music Sonos runs itself) */
+function spFit() {
+  const up = $('#page .card[data-id="sp-up"]'), s = SPD.state;
+  if (up && s !== undefined) up.hidden = !s?.item || !!s.own;
+  $('#page .grid')?.classList.toggle('no-up', !up || up.hidden);
+}
+async function spQueue() {
+  const data = SPD, song = data.queueFor; data.queueAt = Date.now();
+  try { const r = await spApi('/me/player/queue'); if (data !== SPD || song !== data.queueFor) return; data.queue = (r?.queue || []).filter(Boolean); }
+  catch { if (data !== SPD) return; data.queue ||= []; }
+  spPaint();
+}
+const spTile = (x, attr, sub, key) => `<div class="tile"><button class="tile-art" data-act="sp-play" data-k="${key}" ${attr} title="Play" aria-label="Play ${esc(x.name)}">${spArt(x.album?.images || x.images, 'big')}<i>${ic('play')}</i></button><b title="${esc(x.name)}">${spLink(x, esc(x.name))}</b><small>${esc(sub)}</small></div>`;
 function spListHtml() {
   const l = SPD.lists;
   if (!l) return SPD.listsFailed ? empty('Your playlists could not be fetched.') + '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="sp-more-lists" data-k="more-lists">Try again</button></div>' : empty('Getting your playlists…');
   if (!l.length) return empty('No playlists yet.');
-  return `<div class="list scroll">${l.map((p, i) => spRow(p, `data-list="${i}"`, plural(p.items?.total ?? p.tracks?.total ?? 0, 'song'), 'pl' + i)).join('')}</div>${SPD.more ? '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="sp-more-lists" data-k="more-lists">Show more</button></div>' : ''}`;
+  return `<div class="tiles scroll">${l.map((p, i) => spTile(p, `data-list="${i}"`, plural(p.items?.total ?? p.tracks?.total ?? 0, 'song'), 'pl' + i)).join('')}</div>${SPD.more ? '<div class="row sp-foot"><button class="btn sm" data-act="sp-more-lists" data-k="more-lists">Show more</button></div>' : ''}`;
 }
-const spRow = (x, attr, sub, key) => `<div class="li sp-row">${spArt(x.album?.images || x.images)}<span class="main"><b>${spLink(x, esc(x.name))}</b><small>${esc(sub)}</small></span><button class="ib" data-act="sp-play" data-k="${key}" ${attr} title="Play" aria-label="Play ${esc(x.name)}">${ic('play')}</button></div>`;
+const spRow = (x, attr, sub, key, i) => `<div class="li sp-row">${spArt(x.album?.images || x.images)}<span class="main"><b>${spLink(x, esc(x.name))}</b><small>${esc(sub)}</small></span><button class="ib" data-act="sp-queue" data-k="q${key}" data-i="${i}" title="Add to queue" aria-label="Add ${esc(x.name)} to the queue">${ic('plus')}</button><button class="ib" data-act="sp-play" data-k="${key}" ${attr} title="Play" aria-label="Play ${esc(x.name)}">${ic('play')}</button></div>`;
 function spResultHtml() {
-  const r = SPD.results; if (!r) return '<p class="muted small">Find songs, albums, artists and playlists, and start them from here.</p>';
-  if (!r.length) return empty('Nothing found.');
-  const sub = x => x.type === 'track' ? spBy(x) : x.type === 'album' ? spBy(x) : x.type === 'playlist' ? 'By ' + (x.owner?.display_name || 'someone') : 'Artist';
-  return `<div class="list scroll">${r.map((x, i) => spRow(x, `data-result="${i}"`, sub(x), 'r' + i)).join('')}</div>${SPD.next ? '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="sp-more" data-k="more">More results</button></div>' : ''}`;
+  const r = SPD.results; if (!r) return `<div class="label sp-head">Your playlists</div><div id="sp-lists">${spListHtml()}</div>`;
+  const back = '<div class="row sp-head"><span class="label">Results</span><button class="btn sm" data-act="sp-clear" data-k="sp-clear">Back to your playlists</button></div>';
+  if (!r.length) return back + empty('Nothing found.');
+  const more = SPD.next ? '<div class="row sp-foot"><button class="btn sm" data-act="sp-more" data-k="more">More results</button></div>' : '';
+  if (SPD.type === 'track') return back + `<div class="sp-songs scroll">${r.map((x, i) => spRow(x, `data-result="${i}"`, spBy(x), 'r' + i, i)).join('')}</div>${more}`;
+  const sub = x => x.type === 'album' ? spBy(x) : x.type === 'playlist' ? 'By ' + (x.owner?.display_name || 'someone') : 'Artist';
+  return back + `<div class="tiles scroll">${r.map((x, i) => spTile(x, `data-result="${i}"`, sub(x), 'r' + i)).join('')}</div>${more}`;
 }
 const SP_TYPES = { track: 'Songs', album: 'Albums', artist: 'Artists', playlist: 'Playlists' };
+const spTypesHtml = () => spWhere().sonos ? '' : `<div class="seg sp-types">${Object.entries(SP_TYPES).map(([k, n]) => `<button data-act="sp-type" data-v="${k}" data-k="type-${k}" aria-pressed="${SPD.type === k}">${n}</button>`).join('')}</div>`;
+/* search and library follow the place: a Sonos speaker has your favourites, everything else has Spotify */
+const spMusicHtml = () => spWhere().sonos ? `<div id="so-fav">${soFavHtml()}</div>` : `<div id="sp-results">${spResultHtml()}</div>`;
+const spFind = () => spWhere().sonos ? 'Search your Sonos favourites' : 'Search Spotify';
+function spTitles() {
+  const w = spWhere(), at = w.sonos?.name || (SPD.state?.item && SPD.state.device?.name);
+  return { 'sp-now': 'Now playing' + (at ? ` · ${at}` : ''), 'sp-up': 'Up next', 'sp-music': w.sonos ? `Your music on ${w.sonos.name}` : 'Your music on Spotify' };
+}
 function spPlayerCards() {
+  const t = spTitles();
   return [
-    card('sp-now', 'Now playing', 's7', () => `<div id="sp-now">${spNowHtml()}</div>`, () => `<button class="ib quiet" data-act="sp-menu" title="Spotify settings" aria-label="Spotify settings">${ic('gear')}</button>`),
-    card('sp-dev', 'Play on', 's5', () => `<div id="sp-dev">${spDevHtml()}</div>`),
-    ...(session ? [card('so-fav', 'Sonos favourites', 'full', () => `<div id="so-fav">${soFavHtml()}</div>`)] : []),
-    card('sp-lists', 'Your playlists', 's5', () => `<div id="sp-lists">${spListHtml()}</div>`),
-    card('sp-search', 'Search', 's7', () => `<form class="quick" data-form="sp-search"><input id="sp-q" data-keep type="search" placeholder="Search Spotify" aria-label="Search Spotify" maxlength="200" autocomplete="off"><button class="btn pri">Search</button></form>
-      <div class="seg" style="margin-bottom:10px;flex-wrap:wrap">${Object.entries(SP_TYPES).map(([k, n]) => `<button data-act="sp-type" data-v="${k}" aria-pressed="${SPD.type === k}">${n}</button>`).join('')}</div><div id="sp-results">${spResultHtml()}</div>`)];
+    card('sp-now', t['sp-now'], 's8', () => `<div id="sp-now">${spNowHtml()}</div>`, () => `<button class="ib quiet" data-act="sp-menu" title="Spotify settings" aria-label="Spotify settings">${ic('gear')}</button>`),
+    card('sp-up', t['sp-up'], 's4', () => `<div id="sp-up">${spUpHtml()}</div>`),
+    card('sp-music', t['sp-music'], 'full', () => `<form class="quick" data-form="sp-search"><input id="sp-q" data-keep type="search" placeholder="${spFind()}" aria-label="${spFind()}" maxlength="200" autocomplete="off"><button class="btn pri">Search</button></form>
+      <div id="sp-types">${spTypesHtml()}</div><div id="sp-music">${spMusicHtml()}</div>`)];
 }
 
 /* change only the part that differs, so a focused button stays focused */
 function spPaint() {
-  for (const [id, make] of [['sp-now', spNowHtml], ['sp-dev', spDevHtml], ['sp-lists', spListHtml], ['sp-results', spResultHtml], ['so-fav', soFavHtml]]) {
-    const el = document.getElementById(id); if (!el) continue;
+  for (const [id, title] of Object.entries(spTitles())) { const t = $(`#page .card[data-id="${id}"] h2`); if (t && t.textContent !== title) t.textContent = title; }
+  const box = $('#sp-q'); if (box) { box.placeholder = spFind(); box.setAttribute('aria-label', spFind()); }
+  for (const [id, make] of [['sp-now', spNowHtml], ['sp-up', spUpHtml], ['sp-types', spTypesHtml], ['sp-music', spMusicHtml]]) {
+    const el = $(`#page div#${id}`); if (!el) continue;
     const html = make(); if (el._h === html || (id === 'sp-now' && SPD.drag)) continue;
     const a = el.contains(document.activeElement) ? document.activeElement.dataset.k : '', top = $('.scroll', el)?.scrollTop;
     el.innerHTML = html; el._h = html;
@@ -1949,7 +2086,7 @@ function spPaint() {
     if (top) { const x = $('.scroll', el); if (x) x.scrollTop = top; }
     if (a) $(`[data-k="${a}"]`, el)?.focus({ preventScroll: true });
   }
-  spBar(); drawBar();
+  spFit(); spBar(); drawBar();
 }
 function spBar() {
   const bar = document.getElementById('sp-seek'); if (!bar || SPD.drag === 'sp-seek') return;
@@ -1972,9 +2109,15 @@ async function spRefresh() {
   await spGuard(async () => {
     const said = await spApi('/me/player', { query: { additional_types: 'track,episode' } });
     if (data !== SPD || seq !== SPD.seq) return;   // something was pressed meanwhile: this answer is already old
+    // the music started, or moved: follow it again, whatever was picked by hand
+    const heard = said?.is_playing ? said.device?.id || said.device?.name || '' : '';
+    if (heard && SPD.heard !== undefined && heard !== SPD.heard) SPD.pick = null;
+    SPD.heard = heard;
     const s = await soOver(said);
     if (data !== SPD || seq !== SPD.seq) return;
     SPD.state = s; SPD.at = Date.now();
+    const song = s?.item && !s.own ? s.item.uri || s.item.name : '';
+    if (page === 'spotify' && (song !== SPD.queueFor || (song && Date.now() - SPD.queueAt > 30000))) { if (song !== SPD.queueFor) SPD.queue = song ? null : []; SPD.queueFor = song; if (song) spQueue(); }
     const playingOn = s?.device ? s.device.id || s.device.name : '';
     if (page === 'spotify' && (!SPD.devices || Date.now() - SPD.devAt > 20000 || playingOn !== SPD.playingOn)) { SPD.playingOn = playingOn; await spDevices(); }
     spPaint();
@@ -2004,11 +2147,17 @@ function spAfter() {
   if (Date.now() - SO.at > 60000) soLoad();
   if (Date.now() - SO.favAt > 60000) soFavs();
   spFresh();
-  spBar(); spRefresh();
+  SPD.filter = $('#sp-q')?.value || '';
+  spFit(); spBar(); spRefresh();
   if (!SPD.lists && !SPD.listsAsked) { SPD.listsAsked = true; const data = SPD; spGuard(spLists).then(ok => { if (!ok && data === SPD) { data.listsAsked = false; data.listsFailed = true; spPaint(); } }); }
 }
 
 /* a command: do it, then ask again, since Spotify needs a moment to catch up */
+async function spAdd(i) {
+  const x = SPD.results?.[i]; if (!x) return;
+  if (!await spGuard(() => spApi('/me/player/queue', { method: 'POST', query: { uri: x.uri } }))) return;
+  toast(`Added to the queue: ${short(x.name)}`, { ms: 3000 }); SPD.queueAt = 0; SPD.asked = 0;
+}
 async function spDo(method, path, query = {}, body) {
   SPD.seq++;
   const run = id => spApi(path, { method, query: id ? { ...query, device_id: id } : query, body });
@@ -2073,6 +2222,12 @@ setInterval(() => {
   const s = SPD.state, wait = !here ? 15000 : s?.is_playing ? 5000 : 12000, over = s?.is_playing && s.item?.duration_ms && spProgress() >= s.item.duration_ms;
   if (Date.now() - SPD.asked > (over ? 1500 : wait)) spRefresh();
 }, 500);
+document.addEventListener('input', e => {   // the music search: favourites are narrowed as you type; an empty box brings the library back
+  if (e.target.id !== 'sp-q') return;
+  SPD.filter = e.target.value;
+  if (!e.target.value) { SPD.q = ''; SPD.results = null; SPD.next = 0; }
+  spPaint();
+});
 document.addEventListener('input', e => { if (e.target.id === 'sp-seek' || e.target.id === 'sp-vol') { SPD.drag = e.target.id; if (e.target.id === 'sp-seek') $('#sp-pos').textContent = spTime(+e.target.value); } });
 document.addEventListener('change', e => {
   const id = e.target.id, v = Math.round(+e.target.value); if (id !== 'sp-seek' && id !== 'sp-vol') return;
@@ -2087,7 +2242,7 @@ function spMenu() {
 function spPlay(el) {
   const d = el.dataset, x = d.list != null ? SPD.lists[+d.list] : SPD.results[+d.result]; if (!x) return;
   const body = x.type === 'track' ? { uris: SPD.results.slice(+d.result).filter(t => t.type === 'track').map(t => t.uri) } : { context_uri: x.uri };
-  const on = SPD.state?.device; if (on?.is_restricted) return toast(SPD.state.sonos ? `A playlist or song cannot be started on ${on.name} from here. Save it as a Sonos favourite, start it in the Spotify app, or pick another device under "Play on".` : spShut(on) + ' Pick another device under "Play on" first.');
+  const on = spWhere().device; if (on?.is_restricted) return toast(spShut(on) + ' Pick another device under Now playing first.');
   spPlayer?.activateElement?.(); spDo('PUT', '/me/player/play', {}, body);
 }
 
@@ -2125,8 +2280,9 @@ let page = 'week';
 function layout() {
   const defs = PAGES[page].cards(), s = setting('layout-' + page, { order: [], hidden: [] });
   const pos = c => { const i = s.order.indexOf(c.id); return i < 0 ? 100 + defs.indexOf(c) : i; };
-  return { defs: [...defs].sort((a, b) => pos(a) - pos(b)), hidden: s.hidden };
+  return { defs: [...defs].sort((a, b) => pos(a) - pos(b)), hidden: s.hidden, size: screenKind() && s[screenKind()] || {} };
 }
+const screenKind = () => innerWidth > 1280 ? 'big' : innerWidth > 760 ? 'mid' : '';   // on a phone every box is full width
 
 /* ---------- briefing ---------- */
 function briefing() {
@@ -2137,10 +2293,11 @@ function briefing() {
     return `<section class="brief slim glass" aria-label="Daily briefing"><span><b>${fmt(t, { weekday: 'long' })}</b></span><span>${next ? `Next: <b>${esc(next.title)}</b> ${esc(next.start || '')}` : ev.length ? 'No more blocks today' : 'No blocks today'}</span>${top[0] ? `<span>Top task: <b>${esc(top[0].title)}</b></span>` : ''}${late.length ? `<button type="button" class="hot" data-act="late-all">${ic('alert')}${late.length} overdue</button>` : ''}${hide}</section>`;
   }
   const more = (l, n) => l.length > n ? `<li class="none">and ${l.length - n} more</li>` : '';
-  return `<section class="brief glass" aria-label="Daily briefing"><div>${hide}<div class="label">Daily briefing</div><div class="day-num">${fmt(t, { day: 'numeric' })}</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { month: 'long' })}</div>${info.length ? `<p class="muted small" style="margin:6px 0 0">${info.map(e => esc(e.title)).join(', ')}</p>` : ''}</div>
+  const hero = qfTile();
+  return `<section class="brief glass ${hero ? 'five' : ''}" aria-label="Daily briefing"><div>${hide}<div class="label">Daily briefing</div><div class="day-num">${fmt(t, { day: 'numeric' })}</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { month: 'long' })}</div>${info.length ? `<p class="muted small" style="margin:6px 0 0">${info.map(e => esc(e.title)).join(', ')}</p>` : ''}</div>
     <div class="tone t-cream"><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : e.skip ? 'skip' : ''}" data-id="${esc(e.id)}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b>${workOn(e) ? focusBtn('event', e.title, 'go') : ''}</li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
     <div><div class="label">Top tasks</div><ul>${top.map(k => `<li data-id="${esc(k.id)}"><b title="${esc(k.title)}">${esc(k.title)}</b>${isDay(k.due) ? `<small>${relDay(k.due)}</small>` : ''}${focusBtn('task', k.title, 'go')}</li>`).join('') || '<li class="none">Star a task to see it here</li>'}</ul></div>
-    <div class="${late.length ? 'late tone t-coral' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div>${late.length ? `<b class="count">${late.length}</b><ul class="latelist">${late.slice(0, 3).map(o => lateRow(o)).join('')}</ul><p class="late-f"><button type="button" class="mini" data-act="late-all">Move all to today</button>${late.length > 3 ? `<button type="button" class="mini" data-act="late-all">Show all ${late.length}</button>` : ''}</p>` : '<ul><li class="none">Nothing overdue</li></ul>'}</div></section>`;
+    <div class="${late.length ? 'late tone t-coral' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div>${late.length ? `<b class="count">${late.length}</b><ul class="latelist">${late.slice(0, 3).map(o => lateRow(o)).join('')}</ul><p class="late-f"><button type="button" class="mini" data-act="late-all">Move all to today</button>${late.length > 3 ? `<button type="button" class="mini" data-act="late-all">Show all ${late.length}</button>` : ''}</p>` : '<ul><li class="none">Nothing overdue</li></ul>'}</div>${hero}</section>`;
 }
 
 /* ---------- motion ----------
@@ -2345,10 +2502,12 @@ function render() {
   const p = PAGES[page], L = layout(), on = setting('brief', { on: true }).on;
   $('#top').innerHTML = `<div><h1>${p.t}</h1>${p.sub ? `<div class="sub">${p.sub()}</div>` : ''}</div><div class="btns"><button class="btn sm find" data-act="quick">${ic('search')}Search or add <kbd>N</kbd></button>${chip()}${on ? '' : `<button class="btn sm" data-act="brief">Show briefing</button>`}${L.defs.length > 1 ? `<button class="btn sm" data-act="cards">${ic('layout')}Cards</button>` : ''}</div>`;
   const welcome = !session && /^https?:$/.test(location.protocol) && !items.size;
-  $('#brief').innerHTML = (welcome ? `<section class="signin glass"><span>Sign in to see your things and keep them in step on all your devices.</span><button class="btn pri" data-act="sync">${ic('cloud')}Sign in</button></section>` : '') + briefing();
+  $('#brief').innerHTML = (welcome ? `<section class="signin glass"><span>Sign in to see your things and keep them in step on all your devices.</span><button class="btn pri" data-act="sync">${ic('cloud')}Sign in</button></section>` : '') + zoneBanner() + briefing();
   const vis = L.defs.filter(c => !L.hidden.includes(c.id));
-  $('#page').innerHTML = `<div class="grid" data-drop="card">${vis.map(c => `<section class="card glass ${c.size}" data-id="${c.id}" data-drag="card"><header class="card-h"><h2 class="label">${esc(c.title)}</h2>${c.actions ? c.actions() : ''}${vis.length > 1 ? `<button class="ib grip" data-grip title="Drag to move this card" aria-label="Drag to move the card ${esc(c.title)}">${ic('grip')}</button>` : ''}</header><div class="card-b">${c.body()}</div></section>`).join('') || empty('All cards on this page are hidden. Use Cards at the top to show them again.')}</div>`;
+  const own = vis.some(c => L.size[c.id]);
+  $('#page').innerHTML = `<div class="grid${own ? ' pack' : ''}" data-drop="card">${vis.map(c => { const z = L.size[c.id] || {}; return `<section class="card glass ${c.size}${z.w ? ' sized' : ''}${z.h ? ' tall' : ''}" data-id="${c.id}" data-drag="card"${z.w || z.h ? ` style="${z.w ? `--w:${+z.w};` : ''}${z.h ? `--h:${+z.h}px` : ''}"` : ''}><header class="card-h"><h2 class="label">${esc(c.title)}</h2>${c.actions ? c.actions() : ''}${vis.length > 1 ? `<button class="ib grip" data-grip title="Drag to move this card" aria-label="Drag to move the card ${esc(c.title)}">${ic('grip')}</button>` : ''}</header><div class="card-b${z.h ? ' scroll' : ''}">${c.body()}</div><button class="rs" data-resize title="Drag to resize. Double-click for the normal size." aria-label="Resize the card ${esc(c.title)}: drag, or use the arrow keys"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 5L5 14M14 10l-4 4"/></svg></button></section>`; }).join('') || empty('All cards on this page are hidden. Use Cards at the top to show them again.')}</div>`;
   for (const el of $$('#page [data-keep]')) if (ui.drafts[el.id]) el.value = ui.drafts[el.id];
+  pack(); watchCards();
   $$('.scroll').forEach((x, i) => { if (scr[i]) x.scrollTop = scr[i]; });
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
   drawTimer(); sig = signature(); if (page === 'spotify') spAfter();
@@ -2356,7 +2515,10 @@ function render() {
   dropped = null;
   lateDraw?.();
 }
-function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page; page = p; if (p === 'quest') qfLoad(); if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) { scrollTo(0, 0); enter(); } }
+function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page;
+  // a speaker picked by hand, with nothing playing on it, is forgotten when you leave the music page
+  if (p !== 'spotify' && SPD.pick && !(SPD.state?.sonos && SPD.state.is_playing)) { SPD.pick = null; SPD.asked = 0; }
+  page = p; if (p === 'quest') qfLoad(); if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) { scrollTo(0, 0); enter(); } }
 addEventListener('popstate', () => { const was = page; page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; render(); if (page !== was) enter(); if (page === 'quest') qfLoad(); });
 
 /* ============================================================
@@ -2722,11 +2884,23 @@ const ACT = {
   'sp-prev': () => spCmd('previous'), 'sp-next': () => spCmd('next'),
   'sp-shuffle': () => { const v = !SPD.state.shuffle_state; spOptimist({ shuffle_state: v }); spCmd('shuffle', v); },
   'sp-repeat': () => { const v = { off: 'context', context: 'track', track: 'off' }[SPD.state.repeat_state] || 'context'; spOptimist({ repeat_state: v }); spCmd('repeat', v); },
-  'sp-device': el => { const d = spDeviceList()[+el.dataset.i]; if (!d || d.is_active) return; spDo('PUT', '/me/player', {}, { device_ids: [d.id], play: !!SPD.state?.is_playing }).then(() => spGuard(async () => { await spDevices(); spPaint(); })); },
+  'sp-device': el => {
+    const d = spDeviceList()[+el.dataset.i]; if (!d) return;
+    const was = SPD.state, onSonos = !!spWhere().sonos;
+    SPD.pick = 'spotify'; SPD.seq++;
+    if (d.is_active && !onSonos && !was?.sonos) return spPaint();
+    if (was?.sonos) { SPD.state = undefined; SPD.asked = 0; }
+    // Spotify is there already: just show it
+    if (SPD.devices?.some(x => x.id === d.id && x.is_active)) { spPaint(); return spRefresh(); }
+    // move the music there; what Sonos started itself stays on the speaker
+    spDo('PUT', '/me/player', {}, { device_ids: [d.id], play: !!(was?.is_playing && !was.own) }).then(() => spGuard(async () => { await spDevices(); spPaint(); }));
+  },
   'sp-here': () => spHere(), 'sp-play': el => spPlay(el), 'sp-menu': () => spMenu(),
   'sp-type': el => { SPD.type = el.dataset.v; SPD.results = null; SPD.next = 0; $$('[data-act=sp-type]').forEach(b => b.setAttribute('aria-pressed', b === el)); spPaint(); spSearch(); },
   'sp-more': () => spSearch(true), 'sp-more-lists': () => spGuard(spLists),
-  'so-connect': () => soConnect(), 'so-favs': () => soFavs(), 'so-start': el => soStart(+el.dataset.i), 'so-speaker': el => { SO.pick = el.dataset.v; spPaint(); },
+  'so-connect': () => soConnect(), 'so-favs': () => soFavs(), 'so-start': el => soStart(+el.dataset.i), 'so-speaker': el => { SPD.pick = ui.sonos = el.dataset.v; saveUi(); SPD.seq++; SPD.asked = 0; SPD.results = null; spPaint(); spRefresh(); },
+  'sp-queue': el => spAdd(+el.dataset.i),
+  'sp-clear': () => { SPD.q = SPD.filter = ''; SPD.results = null; SPD.next = 0; const box = $('#sp-q'); if (box) box.value = ''; delete ui.drafts['sp-q']; saveUi(); spPaint(); },
   'sp-connect': () => spConnect().catch(e => toast(spProblem(e))), 'sp-client': () => spClientForm(),
   'sp-copy': () => navigator.clipboard.writeText(gPage()).then(() => toast('Address copied', { ms: 2500 }), () => toast('Could not copy. Mark the address and copy it yourself.')),
   mood: el => moodPop(el, el.dataset.date),
@@ -2771,7 +2945,7 @@ document.addEventListener('submit', e => {
   if (f === 'task') { const t = val('q-task'); if (!t) return; clear('q-task'); commit(() => put('task', { title: t, due: '', star: false, done: false, order: nextOrder('task') })); $('#q-task')?.focus(); }
   if (f === 'note') { const t = val('q-note'), fo = $('#q-folder').value; if (!t) return $('#q-note').focus(); clear('q-note'); commit(() => put('note', { text: t, folder: fo, pin: false, created: new Date().toISOString() })); toast('Note saved', { ms: 2500 }); }
   if (f === 'sp-client') { const v = val('sp-client'), bad = spCheckClient(v), er = $('#sp-client-err'); er.textContent = bad; er.hidden = !bad; if (!bad) commit(() => setSetting('spotify', { client: v })); }
-  if (f === 'sp-search') { SPD.q = val('sp-q'); SPD.results = null; SPD.next = 0; spPaint(); spSearch(); }
+  if (f === 'sp-search') { if (spWhere().sonos) { SPD.filter = val('sp-q'); spPaint(); } else { SPD.q = val('sp-q'); SPD.results = null; SPD.next = 0; spPaint(); spSearch(); } }
   if (f === 'tx') { const er = m => { const x = $('#tx-err'); x.textContent = m; x.hidden = false; }, a = parseMoney(val('tx-amount')), d = val('tx-date'), type = ui.drafts['tx-type'] || 'out';
     if (!a || a < 0) { $('#tx-amount').focus(); return er('Write the amount as a number, for example 249,50.'); } if (!isDay(d)) return er('Choose a date.');
     const v = { type, amount: a, desc: val('tx-desc'), cat: val('tx-cat'), date: d, created: new Date().toISOString() }; clear('tx-amount', 'tx-desc', 'tx-cat'); month = d.slice(0, 7); commit(() => put('tx', v)); $('#tx-amount')?.focus(); }
@@ -2784,14 +2958,81 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'q-note' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
 
-/* ---------- cards on this page: show, hide, order ---------- */
-function saveLayout(order, hidden) { setSetting('layout-' + page, { order, hidden }); }
+/* ---------- cards on this page: show, hide, order, size ---------- */
+function saveLayout(order, hidden, more = {}) { setSetting('layout-' + page, { order, hidden, ...more }); }
+
+/* Once a box on a page has its own size, the boxes stack like tiles, so a short one leaves no hole under it. */
+function pack() {
+  const grid = $('#page .grid.pack'); if (!grid) return;
+  const gap = parseFloat(getComputedStyle(grid).columnGap) || 0, on = innerWidth > 760;
+  const spans = [...grid.children].map(c => on ? `span ${Math.ceil((c.getBoundingClientRect().height + gap) / 4)}` : '');
+  [...grid.children].forEach((c, i) => c.style.gridRowEnd = spans[i]);
+  grid.classList.toggle('packed', on);
+}
+let cardSizes;
+function watchCards() {
+  if (!window.ResizeObserver) return;
+  cardSizes ||= new ResizeObserver(() => pack()); cardSizes.disconnect();
+  for (const c of $$('#page .grid.pack > .card')) cardSizes.observe(c);   // a list that grows or a picture that loads
+}
+for (const q of ['(max-width: 1280px)', '(max-width: 760px)']) matchMedia(q).addEventListener('change', () => render());
+
+/* Dragging the corner: the width snaps to twelfths of the page, the height is free. */
+let sizing = null;
+function sizeStart(card) {
+  const grid = card.parentElement, gap = parseFloat(getComputedStyle(grid).columnGap) || 0, col = (grid.clientWidth - 11 * gap) / 12, L = layout();
+  const span = c => Math.min(12, Math.max(1, Math.round((c.offsetWidth + gap) / (col + gap))));
+  // cards that are away just now keep what they had; so does "Now playing" while it is only wide because "Up next" is away
+  const cards = $$(':scope > .card', grid).filter(c => !c.hidden && !(c !== card && c.dataset.id === 'sp-now' && grid.classList.contains('no-up') && !L.size['sp-now']));
+  const size = { ...L.size }; for (const c of cards) size[c.dataset.id] = { w: span(c), ...(L.size[c.dataset.id]?.h ? { h: L.size[c.dataset.id].h } : {}) };   // the others stay as they look now
+  card.style.alignSelf = 'start'; const h = card.classList.contains('tall') ? null : card.offsetHeight; card.style.alignSelf = '';
+  const body = $('.card-b', card), natural = h ?? card.offsetHeight - body.clientHeight + body.scrollHeight;
+  for (const c of cards) { c.classList.add('sized'); c.style.setProperty('--w', size[c.dataset.id].w); }
+  grid.classList.add('pack');
+  return { card, id: card.dataset.id, size, gap, col, natural };
+}
+function sizeSet(s, w, h) {
+  const z = s.size[s.id] = { w: Math.min(12, Math.max(3, w)) };
+  if (h != null && Math.abs(h - s.natural) > 24) z.h = Math.round(Math.max(150, Math.min(1600, h)) / 10) * 10;
+  s.card.style.setProperty('--w', z.w); s.card.classList.toggle('tall', !!z.h); s.card.style.setProperty('--h', z.h ? z.h + 'px' : 'auto'); pack();
+}
+function sizeKeep(size) { const L = layout(), kind = screenKind(); commit(() => saveLayout(L.defs.map(c => c.id), L.hidden, { [kind]: size }), 'Size changed'); }
+function sizeReset(id) { const size = { ...layout().size }; if (!size[id]) return; delete size[id]; sizeKeep(size); }
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('[data-resize]'); if (!grip || e.button || sizing || D) return;
+  e.preventDefault(); const card = grip.closest('.card'), was = { x: e.clientX, y: e.clientY, top: e.clientY + scrollY, w: card.offsetWidth, h: card.offsetHeight, kept: layout().size[card.dataset.id]?.h ?? null };
+  let s = null;
+  const move = ev => {
+    if (!s) {
+      if (Math.hypot(ev.clientX - was.x, ev.clientY - was.y) < 6) return;   // a click alone changes nothing
+      $('#page').style.minHeight = $('#page').offsetHeight + 'px';   // the page must not get shorter and jump under the pointer
+      s = sizing = sizeStart(card); document.body.classList.add('sizing');
+    }
+    const dy = ev.clientY + scrollY - was.top;   // sideways only: the height is left alone
+    sizeSet(s, Math.round((was.w + ev.clientX - was.x + s.gap) / (s.col + s.gap)), Math.abs(dy) > 12 ? was.h + dy : was.kept);
+  };
+  const end = ev => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    if (!s) return;
+    sizing = null; document.body.classList.remove('sizing'); $('#page').style.minHeight = '';
+    if (ev.type === 'pointercancel') render(); else sizeKeep(s.size);
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+});
+document.addEventListener('dblclick', e => { const g = e.target.closest('[data-resize]'); if (g) sizeReset(g.closest('.card').dataset.id); });
+document.addEventListener('keydown', e => {
+  const g = e.target.closest?.('[data-resize]'), step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[e.key];
+  if (!g || !step) return;
+  e.preventDefault(); const card = g.closest('.card'), id = card.dataset.id, s = sizeStart(card), now = s.size[id];
+  sizeSet(s, now.w + step[0], step[1] ? (now.h || s.natural) + step[1] : now.h ?? null); sizeKeep(s.size);
+  $(`#page .card[data-id="${id}"] [data-resize]`)?.focus();
+});
 function cardsDialog() {
   const d = dialog('<div class="dlg"></div>'), draw = () => { const L = layout();
     $('.dlg', d).innerHTML = `<h2>Cards on this page</h2><p class="muted">Show or hide cards and change their order. You can also drag a card by its dots.</p><div class="list">${L.defs.map((c, i) => `<div class="li"><div class="main"><b>${esc(c.title)}</b></div><button class="ib" data-m="-1" data-i="${i}" ${i ? '' : 'disabled style="opacity:.3"'} aria-label="Move ${esc(c.title)} up">${ic('up')}</button><button class="ib" data-m="1" data-i="${i}" ${i < L.defs.length - 1 ? '' : 'disabled style="opacity:.3"'} aria-label="Move ${esc(c.title)} down">${ic('down')}</button><button class="switch" role="switch" data-v="${c.id}" aria-checked="${!L.hidden.includes(c.id)}" aria-label="Show ${esc(c.title)}"></button></div>`).join('')}</div><div class="dlg-f"><button class="btn danger" data-x="reset">${ic('reset')}Standard layout</button><button class="btn pri" data-x="ok">Close</button></div>`; };
   draw();
   d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const L = layout(), o = L.defs.map(c => c.id);
-    if (b.dataset.x === 'ok') return d.close(); if (b.dataset.x === 'reset') commit(() => saveLayout([], []));
+    if (b.dataset.x === 'ok') return d.close(); if (b.dataset.x === 'reset') commit(() => saveLayout([], [], { big: {}, mid: {} }));
     if (b.dataset.m) { const i = +b.dataset.i, j = i + +b.dataset.m; [o[i], o[j]] = [o[j], o[i]]; commit(() => saveLayout(o, L.hidden)); }
     if (b.dataset.v) commit(() => saveLayout(o, L.hidden.includes(b.dataset.v) ? L.hidden.filter(x => x !== b.dataset.v) : [...L.hidden, b.dataset.v])); draw(); });
 }
@@ -3027,10 +3268,10 @@ document.addEventListener('keydown', e => { if (e.target.id === 'line' && /^Arro
    Keep it fresh, then start
    ============================================================ */
 let sig = '', today = ymd();
-const signature = () => ymd() + overdue().map(o => o.id).join() + (eventsOn(ymd()).find(e => !e.done && !e.info && eventEnd(e) > new Date())?.id || '');
+const signature = () => ymd() + overdue().map(o => o.id).join() + (eventsOn(ymd()).find(e => !e.done && !e.info && eventEnd(e) > new Date())?.id || '') + (z => z ? 'z' + z.late + Math.floor((z.until - Date.now()) / 60000) : '')(qfZone());
 setInterval(tick, 500);
 setInterval(() => {   // a new day, or something just became overdue
-  if (D || menuEl || $('dialog') || document.activeElement?.matches?.('input,textarea,select')) return;
+  if (D || sizing || menuEl || $('dialog') || document.activeElement?.matches?.('input,textarea,select')) return;
   if (sig === signature()) return;
   const t = ymd(); if (t !== today) { if (weekStart === monday(today)) weekStart = monday(t); if (month === today.slice(0, 7)) month = t.slice(0, 7); today = t; }
   render();

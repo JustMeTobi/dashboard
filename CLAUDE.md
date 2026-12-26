@@ -38,6 +38,10 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Money is stored as whole øre. Dates are local `YYYY-MM-DD`, and weeks start Monday.
 - Once online, the dashboard shares its web origin with QuestFit: never clear localStorage and never touch `questfit.*` keys.
 
+## Card sizes
+- Cards can be resized from the corner grip (drag, arrow keys, double-click for normal). Sizes are kept per screen kind (`big` over 1280px, `mid` over 760px) in the layout setting; the phone ignores them.
+- With any sized card the grid switches to `pack` (4px rows), so a short card does not leave a hole. A card that is hidden keeps its old size.
+
 ## Search or add
 - The round + button, N, / or Ctrl+K opens one box that searches and adds. Keys 1 to 8 open the pages.
 - `readLine(text, today)` reads English and Danish and changes nothing, so it can be tested alone. A number is only money with `kr`, `dkk` or `,-`.
@@ -54,6 +58,8 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - `questfit-worker.js` loads QuestFit's `/training-app/js/data.js` and `game.js` in a worker, so numbers match the app. A worker has no localStorage, so nothing can be saved. Never call `ensureToday()`.
 - If QuestFit renames those files or changes those functions, this page falls back to basic numbers. Check it after big QuestFit changes.
 - Only the finished numbers are cached, in `dash.questfit`.
+- A Penalty Zone shows as a red box on top of every page, and the briefing on This Week has a QuestFit tile. So QuestFit is checked after each sync, not only on its page.
+- The character is a still picture drawn in the worker with QuestFit's own art files. Only an `data:image/svg+xml` picture is shown (`qfArt`).
 
 ## Google Calendar
 - The Supabase function `dash-google` (`supabase/functions/dash-google/index.ts`) holds the Google login and does every Google call. The page never gets a Google token. It does its own login check, so it is deployed with `verify_jwt: false`.
@@ -71,10 +77,15 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Personal-tier app: Premium needed, at most 6 accounts (added under User Management), search returns 10 at a time.
 - Spotify is asked every 5 to 12 seconds on its own page, and every 15 seconds elsewhere (only what is playing, for the bar), never while the dashboard is hidden. Spotify's player script is loaded only when you press "Play in this window" (not on touch devices). A new host must be added to the `Content-Security-Policy`.
 
+## The Spotify page
+- It follows where the music plays (`spWhere`). On a Sonos speaker: its buttons, and only your Sonos favourites (searchable). Elsewhere: Spotify search, playlists and queue.
+- A place picked by hand (`SPD.pick`) counts until the music starts or moves, or you leave the page with nothing playing on that speaker.
+- "Up next" hides when there is nothing it could show (`spFit`), so there is no empty box.
+
 ## Sonos
 - Spotify refuses every command for a Sonos speaker ("Restricted device"). So when the music is on one, the Now playing buttons go to Sonos (`spCmd`), and Sonos says whether it plays, the position, volume, shuffle and repeat (`soOver`). Song and cover still come from Spotify.
 - The speaker is matched by name: Spotify's device name against Sonos's group or speaker names.
-- Sonos's service cannot start Spotify content by ID, so the only choice is the "Sonos favourites" card. Starting one replaces the speaker's queue.
+- Sonos gives other apps no music search and cannot start Spotify content by ID, so the only choice on a speaker is your Sonos favourites. Starting one replaces the speaker's queue. Do not promise more.
 - Music that Sonos started is unknown to Spotify, so the song then comes from Sonos (shown as "from Sonos"). `ui.sonos` is the speaker used last.
 - The function `dash-sonos` holds the Sonos login and does every Sonos call, like `dash-google`; deployed with `verify_jwt: false`. Table `dash_sonos`: RLS, no policies, owner's row added by hand.
 - Secrets in Supabase: `SONOS_CLIENT_ID`, `SONOS_CLIENT_SECRET`, typed in by the owner. The redirect URL in the Sonos integration is the dashboard's own; a `state` starting with `so-` marks a Sonos return.

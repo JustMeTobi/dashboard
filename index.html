@@ -548,13 +548,6 @@ p.row{flex-wrap:wrap}
 .qf-art{width:112px;height:auto;flex:none;image-rendering:pixelated}
 .qfw-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .qfw-info p{margin:0}
-.brief-qf{display:flex;flex-direction:column}
-.brief-qf .qfw{align-items:flex-start;gap:10px}
-.brief-qf .qf-art{width:92px;margin-left:-8px}
-.brief-qf ul{flex:1;min-width:0}
-.qf-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:auto 0 0;padding-top:8px}
-@media (min-width:1281px){.brief:not(.slim).five{grid-template-columns:minmax(150px,.7fr) 1.15fr 1fr 1.2fr 1.15fr}}
-@media (min-width:761px) and (max-width:1280px){.brief:not(.slim)>.brief-qf{grid-column:span 2}}
 /* the Penalty Zone: the one thing that may not be missed */
 .pz{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding:16px 22px;border-radius:var(--r-l);background:var(--coral)}
 .pz>svg.i{width:30px;height:30px;flex:none;color:var(--warn)}
@@ -944,6 +937,7 @@ function commit(fn, msg) {
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } };
 const ui = load(K.ui, { folder: 'all', showDone: false, drafts: {}, lastBackup: null, motion: true });
 const saveUi = () => { try { localStorage.setItem(K.ui, JSON.stringify(ui)); } catch {} };
+delete ui.drafts?.['sp-q'];   // a music search from last time must not hide anything (it would filter the Sonos favourites)
 let weekStart = monday(ymd()), month = ymd().slice(0, 7), search = '';
 
 /* ============================================================
@@ -1676,13 +1670,6 @@ function zoneBanner() {
   return `<section class="pz tone" aria-label="QuestFit Penalty Zone">${ic('alert')}<div class="pz-text"><div class="label">Penalty Zone</div><b>${esc(z.title)}</b><small>${z.late ? 'The time ran out. Open QuestFit to see what happened.' : `Before ${hm(new Date(z.until))}, ${min >= 60 ? `${Math.floor(min / 60)} h ` : ''}${min % 60} min left`}</small></div><div class="pz-btns"><button class="btn sm" data-act="qf-refresh">Check again</button>${qfOpen()}</div></section>`;
 }
 /* In the daily briefing: the hero and what is still to do today. */
-function qfTile() {
-  const q = qfMine(), v = q?.view; if (!v) return '';
-  const day = v.day && v.day.key === ymd() ? v.day : null, left = day ? day.quests.filter(x => !x.done) : [];
-  const waiting = v.system && v.day && !v.day.met && !v.day.rest && !v.day.sick ? ' The last goal was not reached, so a Penalty Zone may be waiting.' : '';
-  const line = q.basic ? "Open QuestFit to see today's quests." : !day ? `Not opened today. Open it to get today's quests.${waiting}` : day.rest ? 'Rest day' : !left.length ? 'All quests done today' : '';
-  return `<div class="brief-qf"><div class="label">QuestFit${left.length ? `, ${left.length} to do` : ''}</div><div class="qfw">${qfArt(v)}<ul>${left.slice(0, 3).map(x => `<li><b title="${esc(x.title)}">${esc(x.title)}</b></li>`).join('')}${left.length > 3 ? `<li class="none">and ${left.length - 3} more</li>` : ''}${line ? `<li class="none">${line}</li>` : ''}</ul></div><p class="qf-foot"><span class="muted small">${v.level == null ? '' : `Level ${v.level} · `}${num(v.streak)} day streak</span>${qfOpen()}</p></div>`;
-}
 const qfWhen = iso => { const d = new Date(iso); return ymd(d) === ymd() ? 'at ' + hm(d) : shortDate(ymd(d)) + ' at ' + hm(d); };
 function qfStatus() {
   const q = qfMine(); if (!q?.view) return session ? '' : 'Read only';
@@ -1972,6 +1959,12 @@ let SPD, spFor = '';
 const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, pick: null, heard: undefined, looked: 0, queue: null, queueFor: '', queueAt: 0, filter: '', results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
 spReset();
 soReset();
+/* a search belongs to where and when it was typed: leaving the page or the place forgets it */
+function spForget() {
+  SPD.q = SPD.filter = ''; SPD.results = null; SPD.next = 0;
+  const box = $('#sp-q'); if (box) box.value = '';
+  delete ui.drafts['sp-q']; saveUi();
+}
 const spTime = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${pad(t % 60)}`; };
 const spLink = (x, label) => { const u = x?.external_urls?.spotify && safeUrl(x.external_urls.spotify); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label; };
 const spArt = (images, cls = '') => { const l = images || [], u = (cls ? l[0] : l[l.length - 1])?.url; return u && safeUrl(u) ? `<img class="art ${cls}" src="${esc(u)}" alt="">` : `<span class="art ${cls}">${ic('spotify')}</span>`; };
@@ -2075,6 +2068,11 @@ function spPlayerCards() {
 
 /* change only the part that differs, so a focused button stays focused */
 function spPaint() {
+  if (SPD.state !== undefined) {   // moved between a Sonos speaker and Spotify? Not while you are typing.
+    const kind = spWhere().sonos ? 'sonos' : 'spotify';
+    if (SPD.kind && SPD.kind !== kind && document.activeElement?.id !== 'sp-q') spForget();
+    SPD.kind = kind;
+  }
   for (const [id, title] of Object.entries(spTitles())) { const t = $(`#page .card[data-id="${id}"] h2`); if (t && t.textContent !== title) t.textContent = title; }
   const box = $('#sp-q'); if (box) { box.placeholder = spFind(); box.setAttribute('aria-label', spFind()); }
   for (const [id, make] of [['sp-now', spNowHtml], ['sp-up', spUpHtml], ['sp-types', spTypesHtml], ['sp-music', spMusicHtml]]) {
@@ -2293,11 +2291,10 @@ function briefing() {
     return `<section class="brief slim glass" aria-label="Daily briefing"><span><b>${fmt(t, { weekday: 'long' })}</b></span><span>${next ? `Next: <b>${esc(next.title)}</b> ${esc(next.start || '')}` : ev.length ? 'No more blocks today' : 'No blocks today'}</span>${top[0] ? `<span>Top task: <b>${esc(top[0].title)}</b></span>` : ''}${late.length ? `<button type="button" class="hot" data-act="late-all">${ic('alert')}${late.length} overdue</button>` : ''}${hide}</section>`;
   }
   const more = (l, n) => l.length > n ? `<li class="none">and ${l.length - n} more</li>` : '';
-  const hero = qfTile();
-  return `<section class="brief glass ${hero ? 'five' : ''}" aria-label="Daily briefing"><div>${hide}<div class="label">Daily briefing</div><div class="day-num">${fmt(t, { day: 'numeric' })}</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { month: 'long' })}</div>${info.length ? `<p class="muted small" style="margin:6px 0 0">${info.map(e => esc(e.title)).join(', ')}</p>` : ''}</div>
+  return `<section class="brief glass" aria-label="Daily briefing"><div>${hide}<div class="label">Daily briefing</div><div class="day-num">${fmt(t, { day: 'numeric' })}</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { month: 'long' })}</div>${info.length ? `<p class="muted small" style="margin:6px 0 0">${info.map(e => esc(e.title)).join(', ')}</p>` : ''}</div>
     <div class="tone t-cream"><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : e.skip ? 'skip' : ''}" data-id="${esc(e.id)}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b>${workOn(e) ? focusBtn('event', e.title, 'go') : ''}</li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
     <div><div class="label">Top tasks</div><ul>${top.map(k => `<li data-id="${esc(k.id)}"><b title="${esc(k.title)}">${esc(k.title)}</b>${isDay(k.due) ? `<small>${relDay(k.due)}</small>` : ''}${focusBtn('task', k.title, 'go')}</li>`).join('') || '<li class="none">Star a task to see it here</li>'}</ul></div>
-    <div class="${late.length ? 'late tone t-coral' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div>${late.length ? `<b class="count">${late.length}</b><ul class="latelist">${late.slice(0, 3).map(o => lateRow(o)).join('')}</ul><p class="late-f"><button type="button" class="mini" data-act="late-all">Move all to today</button>${late.length > 3 ? `<button type="button" class="mini" data-act="late-all">Show all ${late.length}</button>` : ''}</p>` : '<ul><li class="none">Nothing overdue</li></ul>'}</div>${hero}</section>`;
+    <div class="${late.length ? 'late tone t-coral' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div>${late.length ? `<b class="count">${late.length}</b><ul class="latelist">${late.slice(0, 3).map(o => lateRow(o)).join('')}</ul><p class="late-f"><button type="button" class="mini" data-act="late-all">Move all to today</button>${late.length > 3 ? `<button type="button" class="mini" data-act="late-all">Show all ${late.length}</button>` : ''}</p>` : '<ul><li class="none">Nothing overdue</li></ul>'}</div></section>`;
 }
 
 /* ---------- motion ----------
@@ -2516,10 +2513,11 @@ function render() {
   lateDraw?.();
 }
 function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page;
+  if (page === 'spotify' && p !== 'spotify') spForget();
   // a speaker picked by hand, with nothing playing on it, is forgotten when you leave the music page
   if (p !== 'spotify' && SPD.pick && !(SPD.state?.sonos && SPD.state.is_playing)) { SPD.pick = null; SPD.asked = 0; }
   page = p; if (p === 'quest') qfLoad(); if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) { scrollTo(0, 0); enter(); } }
-addEventListener('popstate', () => { const was = page; page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; render(); if (page !== was) enter(); if (page === 'quest') qfLoad(); });
+addEventListener('popstate', () => { const was = page; page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; if (was === 'spotify' && page !== was) spForget(); render(); if (page !== was) enter(); if (page === 'quest') qfLoad(); });
 
 /* ============================================================
    Dialogs, menus, toasts
@@ -2900,7 +2898,7 @@ const ACT = {
   'sp-more': () => spSearch(true), 'sp-more-lists': () => spGuard(spLists),
   'so-connect': () => soConnect(), 'so-favs': () => soFavs(), 'so-start': el => soStart(+el.dataset.i), 'so-speaker': el => { SPD.pick = ui.sonos = el.dataset.v; saveUi(); SPD.seq++; SPD.asked = 0; SPD.results = null; spPaint(); spRefresh(); },
   'sp-queue': el => spAdd(+el.dataset.i),
-  'sp-clear': () => { SPD.q = SPD.filter = ''; SPD.results = null; SPD.next = 0; const box = $('#sp-q'); if (box) box.value = ''; delete ui.drafts['sp-q']; saveUi(); spPaint(); },
+  'sp-clear': () => { spForget(); spPaint(); },
   'sp-connect': () => spConnect().catch(e => toast(spProblem(e))), 'sp-client': () => spClientForm(),
   'sp-copy': () => navigator.clipboard.writeText(gPage()).then(() => toast('Address copied', { ms: 2500 }), () => toast('Could not copy. Mark the address and copy it yourself.')),
   mood: el => moodPop(el, el.dataset.date),

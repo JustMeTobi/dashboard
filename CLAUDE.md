@@ -58,7 +58,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - `questfit-worker.js` loads QuestFit's `/training-app/js/data.js` and `game.js` in a worker, so numbers match the app. A worker has no localStorage, so nothing can be saved. Never call `ensureToday()`.
 - If QuestFit renames those files or changes those functions, this page falls back to basic numbers. Check it after big QuestFit changes.
 - Only the finished numbers are cached, in `dash.questfit`.
-- A Penalty Zone shows as a red box on top of every page, and the briefing on This Week has a QuestFit tile. So QuestFit is checked after each sync, not only on its page.
+- A Penalty Zone shows as a red box on top of every page, so QuestFit is checked after each sync, not only on its page. The owner does not want QuestFit inside the daily briefing.
 - The character is a still picture drawn in the worker with QuestFit's own art files. Only an `data:image/svg+xml` picture is shown (`qfArt`).
 
 ## Google Calendar

@@ -47,7 +47,7 @@
   --side:72px;
   --card-a:rgba(255,250,245,.074); --card-b:rgba(255,250,245,.048); --hi:rgba(255,255,255,.075);
   --line-2:rgba(255,255,255,.19); --grid:rgba(255,255,255,.08); --grid-0:rgba(255,255,255,.26);
-  --knob:#dfe6ef; --bar:rgba(34,32,31,.93); --scrim:rgba(8,7,6,.7); --io-in:#93c1f7; --io-out:#f3a6c1;
+  --knob:#dfe6ef; --bar:rgba(34,32,31,.97); --scrim:rgba(8,7,6,.7); --io-in:#93c1f7; --io-out:#f3a6c1;
   --glow-1:rgba(158,128,92,.27); --glow-2:rgba(122,108,128,.18); --glow-3:rgba(146,96,66,.18);
   --pop-ink:#f5f2ee; --pop-ink-2:#c3beb7; --pop-glass:rgba(255,250,245,.14); --pop-line:rgba(255,250,245,.12);
   --r-pill:99px;
@@ -55,15 +55,15 @@
 :root{--accent-soft:color-mix(in srgb,var(--accent) 15%,transparent);--accent-line:color-mix(in srgb,var(--accent) 50%,transparent)}
 
 /* ---------- themes: set from Appearance, see applyLook() ---------- */
-:root[data-tint=cool]{--bg:#0b1020;--solid:#222a40;--sheet:#171e31;--bar:rgba(27,35,56,.94);--glow-1:rgba(84,120,210,.3);--glow-2:rgba(112,96,190,.22);--glow-3:rgba(50,130,170,.2)}
-:root[data-tint=warm]{--bg:#15100c;--solid:#342a21;--sheet:#281f19;--bar:rgba(46,36,28,.94);--glow-1:rgba(214,142,66,.29);--glow-2:rgba(178,96,86,.2);--glow-3:rgba(168,112,50,.23)}
+:root[data-tint=cool]{--bg:#0b1020;--solid:#222a40;--sheet:#171e31;--bar:rgba(27,35,56,.97);--glow-1:rgba(84,120,210,.3);--glow-2:rgba(112,96,190,.22);--glow-3:rgba(50,130,170,.2)}
+:root[data-tint=warm]{--bg:#15100c;--solid:#342a21;--sheet:#281f19;--bar:rgba(46,36,28,.97);--glow-1:rgba(214,142,66,.29);--glow-2:rgba(178,96,86,.2);--glow-3:rgba(168,112,50,.23)}
 :root[data-mode=light]{
   color-scheme:light;
   --bg:#edeae5;--glass:rgba(255,255,255,.6);--glass-2:rgba(40,32,22,.05);--glass-3:rgba(40,32,22,.1);--line:rgba(40,32,22,.15);--line-soft:rgba(40,32,22,.08);--line-2:rgba(40,32,22,.28);
   --solid:#fff;--sheet:#fbfaf8;--well:rgba(40,32,22,.05);--track:rgba(40,32,22,.13);--ink:#1b1916;--ink-2:#47423b;--ink-3:#69635a;--accent:#17704a;--accent-ink:#fff;
   --link:#0b5aa6;--blue:#2a74c9;--pink:#c34b79;--c-job:#2a74c9;--c-ugc:#c34b79;--c-other:#7b756d;--warn:#a42a0b;--warn-bg:rgba(200,64,24,.1);--warn-line:rgba(180,52,14,.4);
   --card-a:rgba(255,255,255,.86);--card-b:rgba(255,255,255,.66);--hi:rgba(255,255,255,.95);--shadow:0 20px 44px -28px rgba(70,56,38,.42),0 1px 5px -2px rgba(70,56,38,.2);
-  --grid:rgba(40,32,22,.09);--grid-0:rgba(40,32,22,.32);--knob:#fff;--bar:rgba(255,255,255,.94);--scrim:rgba(50,42,32,.38);--io-in:#1a5da8;--io-out:#99285a;
+  --grid:rgba(40,32,22,.09);--grid-0:rgba(40,32,22,.32);--knob:#fff;--bar:rgba(255,255,255,.97);--scrim:rgba(50,42,32,.38);--io-in:#1a5da8;--io-out:#99285a;
   --glow-1:rgba(232,190,130,.36);--glow-2:rgba(178,160,205,.28);--glow-3:rgba(230,160,120,.24);
   --pop-ink:#1b1916;--pop-ink-2:#47423b;--pop-glass:rgba(40,32,22,.1);--pop-line:rgba(40,32,22,.15);
   --mint:#93dcae;--cream:#ecd9b0;--coral:#f6ab90;
@@ -107,7 +107,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* ---------- shell ---------- */
 .side{position:fixed;left:16px;top:16px;bottom:16px;width:var(--side);z-index:20;display:flex;flex-direction:column;gap:2px;padding:10px 8px;overflow-y:auto;scrollbar-width:none}
 .side::-webkit-scrollbar{display:none}
-.glass{background:linear-gradient(180deg,var(--card-a),var(--card-b));border:1px solid var(--line-soft);border-radius:var(--r-l);box-shadow:var(--shadow),inset 0 1px 0 var(--hi);-webkit-backdrop-filter:blur(30px) saturate(115%);backdrop-filter:blur(30px) saturate(115%)}
+/* The glass look is see-through colour, a border and a top light. Never add backdrop-filter to anything that stays on screen:
+   Chrome redraws such a layer in pieces and left a stripe in the menu when you pointed at things. */
+.glass{background:linear-gradient(180deg,var(--card-a),var(--card-b));border:1px solid var(--line-soft);border-radius:var(--r-l);box-shadow:var(--shadow),inset 0 1px 0 var(--hi)}
 .nav{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 4px;border-radius:var(--r-m);color:var(--ink-2);font-size:12px;font-weight:600;line-height:1.2;text-align:center;transition:background .18s,color .25s;flex:0 1 72px;min-height:54px;width:100%}
 .nav svg.i{width:22px;height:22px}
 .nav:hover{background:var(--glass-2);color:var(--ink)}
@@ -164,7 +166,7 @@ select option{background:var(--solid);color:var(--ink)}
 
 /* ---------- briefing ---------- */
 .brief{padding:22px 26px;margin-bottom:18px;display:grid;grid-template-columns:minmax(170px,.8fr) 1.25fr 1.15fr 1.25fr;gap:18px;position:relative}
-.brief:not(.slim){background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+.brief:not(.slim){background:none;border:0;box-shadow:none;padding:0}
 .brief:not(.slim)>div{position:relative;min-width:0;padding:20px 22px;border-radius:var(--r-l);background:linear-gradient(180deg,var(--card-a),var(--card-b));border:1px solid var(--line-soft);box-shadow:var(--shadow)}
 .brief .day-num{font:600 76px/.95 var(--display);letter-spacing:-.05em;margin:2px 0 8px}
 .brief .big{margin:-2px 0 6px}
@@ -568,7 +570,7 @@ p.row{flex-wrap:wrap}
   --ink:#17140f;--ink-2:#322d26;--ink-3:#45403a;--accent:#17140f;--accent-ink:#fff;--accent-soft:rgba(23,20,15,.11);--accent-line:rgba(23,20,15,.45);
   --line:rgba(23,20,15,.2);--line-soft:rgba(23,20,15,.1);--glass-2:rgba(255,255,255,.32);--glass-3:rgba(255,255,255,.5);--well:rgba(255,255,255,.36);--track:rgba(23,20,15,.17);
   --warn:#741505;--warn-bg:rgba(116,21,5,.1);--warn-line:rgba(116,21,5,.38);--c-job:#1a539f;--c-ugc:#972552;--c-other:#514c45;--link:#123c72;
-  color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none}
+  color:var(--ink)}
 .card[data-id=prog]:not(:has(.empty)),.card[data-id=sent],.card[data-id=timer],.card[data-id=hand]{background:var(--mint);border-color:transparent}
 .card[data-id=int]:not(:has(.empty)),.card[data-id=today]:not(:has(.empty)),.card[data-id=quick],.card[data-id=diff],.card[data-id=qf-hero],.brief:not(.slim)>div.t-cream{background:var(--cream);border-color:transparent}
 .card[data-id=fol]:not(:has(.empty)),.card[data-id=qf-enemy],.brief:not(.slim)>div.t-coral{background:var(--coral);border-color:transparent}
@@ -580,7 +582,7 @@ p.row{flex-wrap:wrap}
 
 /* on a wide screen the menu is a slim floating rail; a page's name pops out when you point at its icon */
 @media (min-width:761px){
-  .side{left:18px;top:50%;bottom:auto;transform:translateY(-50%);max-height:calc(100dvh - 16px);overflow:visible;align-items:center;gap:6px;padding:10px;border-radius:var(--r-pill)}
+  .side{left:18px;top:0;bottom:0;margin:auto 0;height:fit-content;max-height:calc(100dvh - 16px);overflow:visible;align-items:center;gap:6px;padding:10px;border-radius:var(--r-pill)}
   .side .nav{width:50px;height:50px;min-height:0;flex:none;padding:0;border-radius:var(--r-pill)}
   .side .nav span{position:absolute;left:calc(100% + 16px);top:50%;transform:translate(-6px,-50%);padding:7px 14px;border-radius:99px;background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--ink);font-size:13px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s,transform .2s}
   .side .nav:hover span,.side .nav:focus-visible span{opacity:1;transform:translate(0,-50%)}
@@ -659,7 +661,7 @@ dialog.cmd{margin:9vh auto auto;width:min(620px,calc(100vw - 24px))}
 .pbar{position:fixed;right:90px;bottom:22px;z-index:18;display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;align-items:flex-end;gap:8px;max-width:calc(100vw - var(--side) - 128px);pointer-events:none}
 .pbar>div{min-width:0;max-width:100%}
 .pbar>div:empty{display:none}
-.pb-part{pointer-events:auto;display:flex;align-items:center;gap:6px;min-height:56px;padding:6px 9px;border-radius:28px;background:var(--bar);border:1px solid var(--line);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.pb-part{pointer-events:auto;display:flex;align-items:center;gap:6px;min-height:56px;padding:6px 9px;border-radius:28px;background:var(--bar);border:1px solid var(--line);box-shadow:var(--shadow)}
 .pb-text{display:block;flex:1;min-width:0;max-width:230px;padding:2px 8px;text-align:left;border-radius:12px}
 button.pb-text:hover{background:var(--glass-2)}
 .pb-text b,.pb-text small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

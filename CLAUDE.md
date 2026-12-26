@@ -20,6 +20,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Motion follows the Motion switch in Settings (`ui.motion`, per device, on), **not** the system's "reduce motion": the owner's PC has Windows animations off but wants motion here.
 - `render()` replaces the whole page, so movement is played afterwards (`snapshot`/`glide`). Cards only slide in from `go()` (`enter`), never on a sync or timed redraw.
 - Nothing may move by itself except the small bars while music plays.
+- **No `backdrop-filter` on anything that stays on screen** (only the blur behind pop-up windows). Chrome left a stripe in the side menu when the mouse moved over things. Do not centre the menu with `translateY(-50%)` either: half pixels.
 
 ## Phases
 1. Local file, everything manual works (built)

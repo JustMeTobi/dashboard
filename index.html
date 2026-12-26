@@ -267,6 +267,20 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
   .dayc .block .check{position:absolute;top:7px;right:7px;width:18px;height:18px}
   .dayc .block .t{padding-right:22px;flex-wrap:wrap;row-gap:0}
 }
+/* very narrow days (an upright screen): the energy bars go under the mood word, and the time gets a line of its own */
+@container (max-width:130px){
+  .dayc .mood.set{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:7px;align-items:center;padding:5px 7px;text-align:left}
+  .dayc .mood.set .face{grid-row:span 2}
+  .dayc .mood.set .bars{margin:0}
+  .dayc .mood.set>span:not(.bars){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dayc .block .t{padding-right:0}
+  .dayc .block .t .tm{flex-basis:100%}
+  .dayc .block .t .when{white-space:nowrap}
+}
+/* seven days need room: a week card made small (or a small screen) lists them under each other */
+.card[data-id=cal]>.card-b{container:cal/inline-size}
+@container cal (max-width:719px){.week{grid-template-columns:1fr}.dayc{min-height:0}}
+@media (hover:hover){@container (max-width:91px){.dayc .block .tools{right:0}.dayc .block .tools .ib{width:23px;height:23px}}}   /* the pop-out buttons stay inside too */
 
 /* ---------- overdue, with what to do about each ---------- */
 .latelist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -364,8 +378,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 
 /* ---------- focus ---------- */
-.focus{display:grid;justify-items:center;gap:20px;padding:6px 0}
-.focus .ring{width:min(300px,68vw);height:min(300px,68vw)}
+.focus{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:20px;padding:6px 0}
+.focus .ring{width:min(300px,68vw,100%);height:auto;aspect-ratio:1}
 .focus .ring circle{stroke-width:7}
 .focus .ring .mid b{font-size:clamp(50px,6vw,66px);font-variant-numeric:tabular-nums}
 .focus .ring .mid span{font-size:14px}
@@ -575,6 +589,9 @@ body.sizing .card{transition:none}
   .s3{grid-column:span 6}.s4,.s5,.s7{grid-column:span 6}.s8,.s9{grid-column:span 12}
   .s3.keep{grid-column:span 3}
   .brief:not(.slim){grid-template-columns:1fr 1fr;gap:18px 26px}
+  /* a half-wide card that would be alone on its row (upright screen) takes the whole row */
+  .grid:has(>[data-id=tasks]+[data-id=prog]+[data-id=log])>[data-id=log]:not(.sized),
+  .grid>[data-id=sp-now]:not(.sized)+[data-id=sp-up]:not(.sized){grid-column:1/-1}
 }
 @media (max-width:1060px){
   .week{grid-template-columns:1fr}
@@ -1249,7 +1266,7 @@ function blockHtml(e, C) {
   const skipped = e.skip && !e.done;
   return `<article class="block c-${c} ${e.done ? 'done' : ''} ${late ? 'late' : ''} ${skipped ? 'skipped' : ''}" data-id="${esc(e.id)}" ${e.g && !e.edit ? '' : 'data-drag="event"'}>
     ${checkBtn('done-event', e.done, 'Done: ' + e.title)}
-    <button class="block-main" data-act="edit" data-kind="event" data-dragok><span class="t"><i class="dot"></i><span class="sr">${esc(C[c].name)}</span>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}${e.start && e.end ? '–' + esc(e.end) : ''}${late ? ' · overdue' : skipped ? ' · skipped' : ''}</span><b>${esc(e.title)}</b></button>
+    <button class="block-main" data-act="edit" data-kind="event" data-dragok><span class="t"><i class="dot"></i><span class="sr">${esc(C[c].name)}</span><span class="tm"><span class="when">${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}${e.start && e.end ? '–' + esc(e.end) : ''}</span>${late ? ' · overdue' : skipped ? ' · skipped' : ''}</span></span><b>${esc(e.title)}</b></button>
     ${e.g && !e.edit ? (workOn(e, late) ? `<div class="tools">${focusBtn('event', e.title)}</div>` : '') : tools('event', e.title, true, workOn(e, late))}</article>`;
 }
 /* a block you may well be working on now: today's, or one that is overdue */

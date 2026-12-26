@@ -93,6 +93,13 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Sonos's terms forbid controlling speakers over the home network, and ask for credit wherever its song data is shown: keep the "from Sonos" texts.
 - Away from the Spotify page, Sonos is only asked when the music is on a speaker, plus once per visit to find music Sonos started itself.
 
+## Muse (another AI assistant)
+- Muse may read two tables, `ai_status` and `ai_decisions` (`supabase/dash_muse.sql`), only through the function `dash-muse`: GET only, own key as `Authorization: Bearer`, deployed with `verify_jwt: false`. That function must never read another table.
+- `aiRows()` decides what Muse sees, on the device, so private things never leave. Only Job and UGC blocks, tasks, jobs and projects go with their names; every other block is "Busy". Never add notes, contacts, money, mood or links. Settings, Muse shows the same list.
+- The key is made in Settings and shown once; `ai_share` holds only its fingerprint. Turning Muse off removes the fingerprint and the list. Never ask for the key in chat.
+- `aiPush()` sends the whole list, only when synced and with a calendar read less than 90 seconds ago: old data would be logged as things moved back. `ai_status_set` compares it with the last list and logs new and moved things in `ai_decisions`.
+- When the owner takes an important decision with Claude, offer to add it to `ai_decisions` with `source` 'claude' and a reason.
+
 ## Timer and music bar
 - `#pbar` sits outside `#page`. `drawBar()` rebuilds a part only when it changes; the countdown is written in separately, so presses are never lost. The timer part hides on the Focus page, the music part on the Spotify page.
 - `timer.ref` is the block or task the timer was started for. When time is up it becomes `timer.ask` ("Is it done?"), which stays until answered, ticked elsewhere or deleted. Both are per device, like the rest of `dash.timer`.

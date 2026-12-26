@@ -102,6 +102,9 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Live on GitHub Pages from `main` in `JustMeTobi/dashboard` (public).
 - Table `dash_items` in the same Supabase project as QuestFit (`supabase/dash_items.sql`). Newest `updated_at` wins; deletes are rows with `deleted_at`.
 - Login uses plain `fetch` to Supabase, not supabase-js. Sign out must keep `scope=local`, or QuestFit is signed out too.
+- Without a login there is only the lock screen (`lock()`): `render()` stops there, and nothing personal may be in the page. A login that ends by itself locks too, but keeps the data on the device, because it may not be sent yet.
+- Sign out sends what is left, then removes every `dash.` key except theme, spacing and motion. If it cannot send, it removes nothing. After any wait, check `stillIn(user)` before writing to the device, or a sign-out in another tab is undone.
+- Only accounts in `dash_owner` may use `dash_items` (`supabase/dash_owner.sql`). The owner's row is added by hand.
 - The key in the code is the publishable one. Never put a secret or service key in this repo.
 - The `Content-Security-Policy` tag only allows the database. A new service (phases 3 to 5) must be added there.
 - `sw.js` shares its origin with QuestFit: only touch caches starting with `dash-`. QuestFit's worker deletes other caches when it updates; ours refills on the next visit.

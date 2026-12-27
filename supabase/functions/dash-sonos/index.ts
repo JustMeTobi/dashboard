@@ -1,4 +1,5 @@
 /* Sonos for the dashboard: the buttons for a speaker Spotify will not let other apps control. Keeps the Sonos login on the server.
+   The login is only thrown away when you disconnect. A renewal that fails never deletes it.
    Secrets (set in Supabase, never in this repo): SONOS_CLIENT_ID, SONOS_CLIENT_SECRET.
    Only people with a row in dash_sonos are let in. */
 declare const Deno: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void };
@@ -33,35 +34,64 @@ async function db(path: string, init: RequestInit = {}) {
   if (!r.ok) throw new Fail(500, "db", "The login could not be read or saved");
   return init.method === "PATCH" ? null : r.json();
 }
-const saveLogin = (user: string, refresh_token: string | null) => db("?user_id=eq." + user, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ refresh_token, connected_at: refresh_token ? new Date().toISOString() : null }) });
+/* refresh_token renews the login; access_token is the short-lived pass, good until access_until */
+type Login = { refresh_token: string | null; connected_at: string | null; access_token: string | null; access_until: string | null };
+const readLogin = async (user: string): Promise<Login | undefined> => (await db("?select=refresh_token,connected_at,access_token,access_until&user_id=eq." + user))[0];
+const writeLogin = (user: string, fields: Partial<Login>, only = "") => db("?user_id=eq." + user + only, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(fields) });
 
 /* ---------- Sonos ---------- */
-const passes = new Map<string, { token: string; until: number; from: string }>();   // short-lived, in memory only
 const badKeys = () => new Fail(409, "setup", "Sonos does not accept the key and secret in Supabase");
+const lost = () => new Fail(409, "reconnect", "Sonos needs you to connect again");
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const goodUntil = (seconds: unknown) => new Date(Date.now() + (Number(seconds) || 3600) * 1000).toISOString();
 async function tokenCall(fields: Record<string, string>) {
   const r = await get("https://api.sonos.com/login/v3/oauth/access", { method: "POST",
     headers: { Authorization: "Basic " + btoa(env("SONOS_CLIENT_ID") + ":" + env("SONOS_CLIENT_SECRET")), "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" },
     body: new URLSearchParams(fields).toString() });
   return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
 }
-async function pass(user: string, refresh: string, fresh = false): Promise<string> {
-  const have = passes.get(user);
-  if (!fresh && have && have.from === refresh && have.until > Date.now() + 60000) return have.token;
-  const { ok, status, data } = await tokenCall({ grant_type: "refresh_token", refresh_token: refresh });
-  if (!ok || !data.access_token) {
-    if (data.error === "invalid_grant") { passes.delete(user); await saveLogin(user, null); throw new Fail(409, "reconnect", "Sonos needs you to connect again"); }
-    if (data.error === "invalid_client") throw badKeys();
-    throw new Fail(502, "sonos", `Sonos would not renew the login (${status} ${word(data.error)})`);
+/* The pass is kept in the table, because this function is restarted about every minute. Renewing the login after
+   each restart, sometimes twice at the same moment, is what used to lose it. */
+const usable = (l: Login, refused: string) => !!l.access_token && l.access_token !== refused && Date.parse(l.access_until || "") - Date.now() > 60000;
+/* Only if you have not connected again or disconnected meanwhile. Sonos may hand out a new key, so a failed save is tried again. */
+async function keep(user: string, l: Login) {
+  const same = l.connected_at ? "&connected_at=eq." + encodeURIComponent(l.connected_at) : "&connected_at=is.null";
+  for (let i = 1; ; i++) {
+    try { return await writeLogin(user, { refresh_token: l.refresh_token, access_token: l.access_token, access_until: l.access_until }, same); }
+    catch (e) { if (i === 3) throw e; await sleep(400 * i); }
   }
-  if (data.refresh_token && data.refresh_token !== refresh) { await saveLogin(user, data.refresh_token); refresh = data.refresh_token; }
-  passes.set(user, { token: data.access_token, until: Date.now() + (data.expires_in || 3600) * 1000, from: refresh });
-  return data.access_token;
 }
-async function sonos(user: string, refresh: string, path: string, method = "GET", body?: unknown): Promise<any> {
+async function renew(user: string, refused: string): Promise<Login> {
   for (let again = false; ; again = true) {
-    const t = await pass(user, refresh, again);
+    const l = await readLogin(user);   // read afresh: another copy of this function may just have renewed it
+    if (!l?.refresh_token) throw lost();
+    if (usable(l, refused)) return l;
+    const { ok, status, data } = await tokenCall({ grant_type: "refresh_token", refresh_token: l.refresh_token });
+    if (ok && data.access_token) {
+      const next = { ...l, refresh_token: data.refresh_token || l.refresh_token, access_token: data.access_token, access_until: goodUntil(data.expires_in) };
+      await keep(user, next);
+      return next;
+    }
+    if (data.error === "invalid_client") throw badKeys();
+    if (data.error !== "invalid_grant") throw new Fail(502, "sonos", `Sonos would not renew the login (${status} ${word(data.error)})`);
+    if (again) throw lost();
+    await sleep(1500);   // another copy may be saving its new key right now: look again before giving up
+  }
+}
+const renewing = new Map<string, Promise<Login>>();   // one renewal at a time
+async function pass(user: string, login: Login, refused = ""): Promise<string> {
+  if (!usable(login, refused)) {
+    let p = renewing.get(user);
+    if (!p) { p = renew(user, refused).finally(() => renewing.delete(user)); renewing.set(user, p); }
+    Object.assign(login, await p);
+  }
+  return login.access_token!;
+}
+async function sonos(user: string, login: Login, path: string, method = "GET", body?: unknown): Promise<any> {
+  for (let refused = ""; ; ) {
+    const t = await pass(user, login, refused);
     const r = await get(API + path, { method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json", "User-Agent": "dashboard/1.0" }, body: body === undefined ? undefined : JSON.stringify(body) });
-    if (r.status === 401 && !again) continue;
+    if (r.status === 401 && !refused) { refused = t; continue; }
     const data: any = await r.json().catch(() => null);
     if (r.ok) return data || {};
     const why = word(data?.errorCode);
@@ -71,10 +101,10 @@ async function sonos(user: string, refresh: string, path: string, method = "GET"
 }
 
 /* ---------- what the page can ask ---------- */
-async function speakers(user: string, refresh: string) {
+async function speakers(user: string, login: Login) {
   const out: any[] = [];
-  for (const h of ((await sonos(user, refresh, "/households")).households || []).slice(0, 5)) {
-    const d = await sonos(user, refresh, `/households/${encodeURIComponent(h.id)}/groups`), names = new Map((d.players || []).map((p: any) => [p.id, String(p.name || "")]));
+  for (const h of ((await sonos(user, login, "/households")).households || []).slice(0, 5)) {
+    const d = await sonos(user, login, `/households/${encodeURIComponent(h.id)}/groups`), names = new Map((d.players || []).map((p: any) => [p.id, String(p.name || "")]));
     for (const g of d.groups || []) out.push({ id: String(g.id), name: String(g.name || "Speaker"), players: (g.playerIds || []).map((id: string) => names.get(id)).filter(Boolean) });
   }
   return out;
@@ -99,30 +129,32 @@ const COMMANDS: Record<string, (value: unknown) => [string, unknown?]> = {
   shuffle: v => { if (typeof v !== "boolean") throw bad("shuffle"); return ["/playback/playMode", { playModes: { shuffle: v } }]; },
   repeat: v => { if (typeof v !== "string" || !Object.hasOwn(REPEAT, v)) throw bad("repeat"); return ["/playback/playMode", { playModes: REPEAT[v] }]; },
 };
-const ACTIONS: Record<string, (user: string, refresh: string, b: any) => Promise<unknown>> = {
-  async status(user, refresh) { return { connected: true, speakers: await speakers(user, refresh) }; },
-  async now(user, refresh, b) {
-    const at = groupAt(b.group), p = await sonos(user, refresh, at + "/playback");
-    const v = await sonos(user, refresh, at + "/groupVolume").catch(() => null);   // the rest still works without the volume
-    const m = await sonos(user, refresh, at + "/playbackMetadata").catch(() => null), t = m?.currentItem?.track;   // the song, for music Spotify knows nothing about
+const ACTIONS: Record<string, (user: string, login: Login, b: any) => Promise<unknown>> = {
+  async status(user, login) { return { connected: true, speakers: await speakers(user, login) }; },
+  async now(user, login, b) {
+    const at = groupAt(b.group);
+    const [p, v, m] = await Promise.all([sonos(user, login, at + "/playback"),
+      sonos(user, login, at + "/groupVolume").catch(() => null),        // the rest still works without the volume
+      sonos(user, login, at + "/playbackMetadata").catch(() => null)]);   // the song, for music Spotify knows nothing about
+    const t = m?.currentItem?.track;
     return { title: String(t?.name || m?.streamInfo || m?.container?.name || ""), artist: String(t?.artist?.name || ""), duration: Number(t?.durationMillis) || 0,
       state: String(p.playbackState || ""), position: Number.isFinite(p.positionMillis) ? p.positionMillis : null, shuffle: !!p.playModes?.shuffle,
       repeat: p.playModes?.repeatOne ? "track" : p.playModes?.repeat ? "context" : "off", volume: Number.isFinite(v?.volume) ? v.volume : null, fixed: !!v?.fixed };
   },
-  async favorites(user, refresh) {
+  async favorites(user, login) {
     const items: any[] = [];
-    for (const h of ((await sonos(user, refresh, "/households")).households || []).slice(0, 5))
-      for (const f of (await sonos(user, refresh, `/households/${encodeURIComponent(h.id)}/favorites`)).items || []) items.push({ id: String(f.id), name: String(f.name || "Favourite"), from: String(f.service?.name || "") });
+    for (const h of ((await sonos(user, login, "/households")).households || []).slice(0, 5))
+      for (const f of (await sonos(user, login, `/households/${encodeURIComponent(h.id)}/favorites`)).items || []) items.push({ id: String(f.id), name: String(f.name || "Favourite"), from: String(f.service?.name || "") });
     return { items };
   },
-  async command(user, refresh, b) {
+  async command(user, login, b) {
     const at = groupAt(b.group);
     if (typeof b.command !== "string" || !Object.hasOwn(COMMANDS, b.command)) throw bad("command");
     const [path, body] = COMMANDS[b.command](b.value);
-    await sonos(user, refresh, at + path, "POST", body);
+    await sonos(user, login, at + path, "POST", body);
     return { ok: true };
   },
-  async disconnect(user) { passes.delete(user); await saveLogin(user, null); return { ok: true }; },
+  async disconnect(user) { await writeLogin(user, { refresh_token: null, connected_at: null, access_token: null, access_until: null }); return { ok: true }; },
 };
 
 async function connect(user: string, b: any) {
@@ -131,7 +163,7 @@ async function connect(user: string, b: any) {
   const { ok, status, data } = await tokenCall({ grant_type: "authorization_code", code: b.code, redirect_uri: PAGE });
   if (data.error === "invalid_client") throw badKeys();
   if (!ok || !data.refresh_token) throw new Fail(409, "again", `Sonos did not accept the login (${status} ${word(data.error)})`);
-  await saveLogin(user, data.refresh_token); passes.delete(user);
+  await writeLogin(user, { refresh_token: data.refresh_token, connected_at: new Date().toISOString(), access_token: data.access_token || null, access_until: data.access_token ? goodUntil(data.expires_in) : null });
   return { connected: true };
 }
 
@@ -139,16 +171,18 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   try {
     if (req.method !== "POST") throw new Fail(405, "bad", "Not supported");
-    const user = await whoIs(req), row = (await db("?select=refresh_token&user_id=eq." + user))[0];
-    if (!row) throw new Fail(403, "owner", "Sonos is only set up for the owner of this dashboard");
+    const user = await whoIs(req), login = await readLogin(user);
+    if (!login) throw new Fail(403, "owner", "Sonos is only set up for the owner of this dashboard");
     const b = await req.json().catch(() => ({})), ready = !!(env("SONOS_CLIENT_ID") && env("SONOS_CLIENT_SECRET"));
     if (b.action === "connect" && ready) return reply(200, await connect(user, b));
     if (!Object.hasOwn(ACTIONS, b.action)) throw new Fail(400, "bad", "Unknown action");
-    if (!ready || !row.refresh_token) {
-      if (b.action === "status") return reply(200, { connected: false, ready, client: ready ? env("SONOS_CLIENT_ID") : "" });
+    const off = (broken: boolean) => reply(200, { connected: false, lost: broken, ready, client: ready ? env("SONOS_CLIENT_ID") : "" });
+    if (!ready || !login.refresh_token) {
+      if (b.action === "status") return off(false);
       throw new Fail(409, "reconnect", "Sonos is not connected");
     }
-    return reply(200, await ACTIONS[b.action](user, row.refresh_token, b));
+    try { return reply(200, await ACTIONS[b.action](user, login, b)); }
+    catch (e) { if (b.action === "status" && e instanceof Fail && e.code === "reconnect") return off(true); throw e; }
   } catch (e) {
     if (e instanceof Fail) return reply(e.status, { error: e.code, message: e.message });
     console.error("dash-sonos:", e instanceof Error ? e.name : "error");   // never log tokens or what is playing

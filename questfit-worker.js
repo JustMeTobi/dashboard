@@ -6,14 +6,40 @@ importScripts('/training-app/js/data.js', '/training-app/js/game.js');
 
 self.onmessage = async e => {
   try {
-    if (!Game.replaceState(e.data)) throw new Error('not a QuestFit save');
+    const { save, water, after } = e.data;
+    if (!Game.replaceState(save)) throw new Error('not a QuestFit save');
+    if (water) drink(water, after);
+    const changed = water ? structuredClone(Game.state) : null;   // before view(), which may fill in blanks
     const out = view(Game.state);
     try { out.art = await picture(Game.state, out); } catch { out.art = ''; }   // the numbers matter more than the picture
-    self.postMessage({ ok: true, view: out });
+    self.postMessage({ ok: true, view: out, save: changed });
   } catch (err) { self.postMessage({ ok: false, error: String((err && err.message) || err) }); }
 };
 
 const n = x => Number(x) || 0;   // the page puts numbers straight into the HTML
+
+/* A tap on the water counter, by QuestFit's own rules: it ticks the water quest and pays out exactly as the app would.
+   The page saves the result. "after" is when the save being changed was written; the new one must be newer. */
+function drink(ml, after) {
+  const d = Game.state.day;
+  if (!d || d.key !== Game.todayKey()) throw new Error('day');   // starting a day is QuestFit's job
+  const w = Game.waterInfo();
+  // A noon attack or a timer that has run out is played by QuestFit first: finishing the quest from here could skip it.
+  if (w.quest && !w.quest.done && w.ml + ml >= w.goal && (Game.noonDue() || Game.systemTick().length)) throw new Error('waiting');
+  if (!Game.addWater(ml).change) throw new Error('same');
+  Game.state.meta.updatedAt = Math.max(Date.now(), after + 1);
+}
+
+/* the numbers from QuestFit's Status and Progress pages */
+function stats(s) {
+  const t = s.stats || {};
+  return {
+    attrs: Object.entries(ATTRS).map(([k, a]) => [String(a.label), n(s.attrs && s.attrs[k])]),
+    totals: [['Workouts', n(t.workouts)], ['Tasks', n(t.tasks)], ['Enemies beaten', n(t.enemies)], ['Bosses beaten', n(t.bosses)], ['Best streak', n(s.hero.bestStreak)], ['Best combo', n(t.maxCombo)], ['Critical hits', n(t.crits)], ['Coins earned', n(t.goldEarned)]],
+    reps: Object.entries(t.reps || {}).map(([id, x]) => { const i = Game.exerciseInfo(id); return i && n(x) > 0 ? [String(i.name), n(x), String(i.unit).replace(' / leg', '')] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 8),
+    days: (s.history || []).slice(-20).map(h => [String(h.key), n(h.done), !!h.met]),
+  };
+}
 
 /* The character, drawn by QuestFit's own code and frozen on its first frame: one still picture. */
 async function picture(s, v) {
@@ -30,12 +56,21 @@ async function picture(s, v) {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/data:qf\/(\d+);/g, (all, i) => png[i]));
 }
 
+/* Health, armor and how hard it hits, counted the way QuestFit's own enemy card does. */
+function enemy(d, p) {
+  const b = typeof Game.battleInfo === 'function' ? Game.battleInfo() : null, max = n(d.enemy.maxHp), tasks = d.sick || !b ? 0 : n(d.req.tasks);
+  const anger = b && b.mult > 1 ? n(b.mult) : 0;
+  return { name: d.enemy.name, hp: Math.round(max * (b ? b.hp : 1 - p.pct)), max, attack: Math.round(n(d.enemy.attack) * (anger || 1)), anger, armor: Math.max(0, tasks - n(p.tasks)), armorMax: tasks };
+}
+
 function view(s) {
   const info = Game.levelInfo(s.hero.totalXP), d = s.day;
   const v = {
     name: s.hero.name, level: n(info.level), xp: n(info.into), need: n(info.need), rank: Game.rankFor(info.level).title, hunter: Game.hunterRank(info.level).title,
     hp: Math.max(0, n(s.hero.hp)), maxHp: n(Game.heroMaxHP()), streak: n(s.hero.streak), coins: n(s.hero.gold), day: null, boss: null, zone: null, system: !!s.sys,
+    water: null, stats: null,
   };
+  try { v.stats = stats(s); } catch { /* QuestFit changed: the rest still shows */ }
   if (d) {
     const z = s.sys && s.sys.penalty;   // read before Game.quests(), which fills in a missing deadline
     if (z && !d.sick && z.day === d.key && !d.done['p:zone']) v.zone = { title: String(z.title), until: n(z.deadline) || n(z.noon) };
@@ -44,8 +79,10 @@ function view(s) {
       key: d.key, rest: !!d.rest, sick: !!d.sick, met: p.met,
       goals: d.sick ? [['Recovery quests', n(p.recovery), n(p.need)]] : [['Workouts', n(p.workouts), n(d.req.workouts)], ['Tasks', n(p.tasks), n(d.req.tasks)]],
       quests: Game.quests().map(q => ({ title: q.title, detail: q.detail, kind: q.penalty || q.exam ? 'extra' : q.kind, done: q.done })),
-      enemy: { name: d.enemy.name, hp: Math.round(n(d.enemy.maxHp) * (1 - p.pct)), max: n(d.enemy.maxHp), attack: n(d.enemy.attack) },
+      enemy: enemy(d, p),
     };
+    if (v.stats) v.stats.days.push([String(d.key), n(p.workouts) + n(p.tasks) + n(p.recovery), !!p.met]);   // today is not in the history yet
+    if (typeof Game.addWater === 'function') { const w = Game.waterInfo(); v.water = { ml: n(w.ml), goal: n(w.goal), step: n(WATER.step), glass: n(WATER.glass), linked: !!w.quest, done: !!(w.quest && w.quest.done) }; }
   }
   if (s.boss) v.boss = { name: s.boss.name, hp: n(s.boss.hp), max: n(s.boss.maxHp), week: s.boss.week, defeated: !!s.boss.defeated };
   return v;

@@ -26,7 +26,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 ## Phases
 1. Local file, everything manual works (built)
 2. GitHub Pages + Supabase sync (built)
-3. QuestFit, read-only from the `saves` table (built)
+3. QuestFit, from the `saves` table (built)
 4. Google Calendar, full login through a Supabase function (built)
 5. Spotify (built)
 
@@ -55,8 +55,10 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Tasks sit beside the calendar on wide screens only while Tasks is the card right after Week.
 
 ## QuestFit page
-- Read only: only `GET` on `saves` (and `qf_profiles` as a fallback), always filtered to the signed-in user.
-- `questfit-worker.js` loads QuestFit's `/training-app/js/data.js` and `game.js` in a worker, so numbers match the app. A worker has no localStorage, so nothing can be saved. Never call `ensureToday()`.
+- Reads `saves` (and `qf_profiles` as a fallback), always filtered to the signed-in user. **The one write is the water counter** (the owner asked for it): `qfSend` runs QuestFit's own `addWater` on a fresh copy in the worker and patches the row only if `updated_at` is unchanged, the same rule the app uses. Nothing else may be written without asking.
+- A water tap is refused when QuestFit has not started the day, or has a noon attack or timer waiting that finishing the quest would skip. A quest finished from here gets no celebration in QuestFit.
+- The enemy card counts like QuestFit's own (`battleInfo`: armor and anger), not from progress alone.
+- `questfit-worker.js` loads QuestFit's `/training-app/js/data.js` and `game.js` in a worker, so numbers match the app. A worker has no localStorage, so it cannot save by itself. Never call `ensureToday()`.
 - If QuestFit renames those files or changes those functions, this page falls back to basic numbers. Check it after big QuestFit changes.
 - Only the finished numbers are cached, in `dash.questfit`.
 - A Penalty Zone shows as a red box on top of every page, so QuestFit is checked after each sync, not only on its page. The owner does not want QuestFit inside the daily briefing.
@@ -80,11 +82,13 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 
 ## The Spotify page
 - It follows where the music plays (`spWhere`). On a Sonos speaker: its buttons, and only your Sonos favourites (searchable). Elsewhere: Spotify search, playlists and queue.
-- A place picked by hand (`SPD.pick`) counts until the music starts or moves, or you leave the page with nothing playing on that speaker.
+- A place picked by hand (`SPD.pick`) counts until the music starts or moves somewhere else, or you leave the page while that speaker has nothing loaded.
 - "Up next" hides when there is nothing it could show (`spFit`), so there is no empty box.
 
 ## Sonos
 - Spotify refuses every command for a Sonos speaker ("Restricted device"). So when the music is on one, the Now playing buttons go to Sonos (`spCmd`), and Sonos says whether it plays, the position, volume, shuffle and repeat (`soOver`). Song and cover still come from Spotify.
+- The speaker stays on screen (`SPD.stick`) through pauses and lost answers until Spotify plays elsewhere or you pick another place. One bad answer must never change what is shown. Choosing a speaker Spotify can also reach moves the music there (`soChoose`).
+- The Sonos login is only deleted by Disconnect. The function restarts about every minute, so the access token is kept in `dash_sonos`; renewing from two copies at once is what used to lose the login.
 - The speaker is matched by name: Spotify's device name against Sonos's group or speaker names.
 - Sonos gives other apps no music search and cannot start Spotify content by ID, so the only choice on a speaker is your Sonos favourites. Starting one replaces the speaker's queue. Do not promise more.
 - Music that Sonos started is unknown to Spotify, so the song then comes from Sonos (shown as "from Sonos"). `ui.sonos` is the speaker used last.
@@ -92,6 +96,10 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Secrets in Supabase: `SONOS_CLIENT_ID`, `SONOS_CLIENT_SECRET`, typed in by the owner. The redirect URL in the Sonos integration is the dashboard's own; a `state` starting with `so-` marks a Sonos return.
 - Sonos's terms forbid controlling speakers over the home network, and ask for credit wherever its song data is shown: keep the "from Sonos" texts.
 - Away from the Spotify page, Sonos is only asked when the music is on a speaker, plus once per visit to find music Sonos started itself.
+
+## Money and dropdowns
+- Categories are `MONEY_CATS` plus the ones already used; `+` in the dropdown means a new one, typed in the field below it. "Where the money went" sums the month's expenses.
+- Dropdowns are styled with `appearance: base-select`. A browser without it keeps its own list. Never redraw while an option has focus.
 
 ## Muse (another AI assistant)
 - Muse may read two tables, `ai_status` and `ai_decisions` (`supabase/dash_muse.sql`), only through the function `dash-muse`: GET only, own key as `Authorization: Bearer`, deployed with `verify_jwt: false`. That function must never read another table.

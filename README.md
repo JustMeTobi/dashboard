@@ -25,7 +25,7 @@ Every table has Row Level Security on. Without a login, nothing can be read or c
 | `ai_share` | A fingerprint of Muse's key, and when the list was sent and read | The owner, and the function `dash-muse` |
 | `dash_google`, `dash_sonos` | The Google and Sonos logins | Only their own functions, never the page |
 
-QuestFit has its own tables in the same Supabase project. The dashboard only reads the owner's own QuestFit save.
+QuestFit has its own tables in the same Supabase project. The dashboard reads the owner's own QuestFit save. The one thing it writes back is the water counter.
 The files that make the tables are in `supabase/`.
 
 ## How Muse reads the lists

@@ -149,6 +149,23 @@ input::placeholder,textarea::placeholder{color:var(--ink-3)}
 input:hover,select:hover,textarea:hover{border-color:var(--line-2)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 select option{background:var(--solid);color:var(--ink)}
+/* dropdowns are drawn like the other fields, the open list too (a browser without this keeps its own list) */
+@supports (appearance:base-select){
+  select,::picker(select){appearance:base-select}
+  select{display:flex;align-items:center;justify-content:space-between;gap:10px;line-height:inherit;white-space:nowrap;overflow:hidden;cursor:pointer}
+  select::picker-icon{content:'';flex:none;width:7px;height:7px;margin:0 3px 3px 0;border:solid var(--ink-3);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .16s}
+  select:open::picker-icon{transform:rotate(225deg);translate:0 3px}
+  ::picker(select){margin-block:6px;padding:6px;background:var(--solid);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--shadow);max-height:min(470px,70vh);overflow-y:auto}
+  select option{display:flex;align-items:center;gap:14px;min-height:38px;padding:6px 11px;border-radius:calc(var(--r-m) * .6);background:transparent;font-size:14px;font-weight:600;cursor:pointer;outline:none}
+  select option:hover,select option:focus-visible{background:var(--glass-3);outline:none}
+  select option:checked{background:var(--well);color:var(--accent)}
+  select option::checkmark{content:'';order:1;margin-left:auto;width:5px;height:10px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+}
+.spend-row{margin-top:13px}
+.spend-row:first-child{margin-top:0}
+.spend-row .row{justify-content:space-between;font-size:14px}
+.spend-row b{font-variant-numeric:tabular-nums}
+.spend-row .meter i{background:var(--pink)}
 .switch{width:44px;height:26px;border-radius:99px;background:var(--track);border:1px solid var(--line);position:relative;transition:background .18s;flex:none}
 .switch::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--knob);transition:transform .18s,background .18s}
 .switch[aria-checked=true]{background:var(--accent)}
@@ -403,6 +420,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .note p{-webkit-line-clamp:7;white-space:pre-wrap}
 
 /* ---------- finance ---------- */
+/* upright screen: the two narrow money boxes would sit alone on their rows */
+@media (max-width:1280px){body[data-page=finance] .grid>:is([data-id=add],[data-id=spend]):not(.sized){grid-column:1/-1}}
 .fin-add{display:grid;gap:10px}
 .fin-add .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .fin-add .seg{display:grid;grid-template-columns:1fr 1fr}
@@ -552,11 +571,28 @@ input[type=range]:disabled{cursor:default;opacity:.5}
 .qf-bar .row{justify-content:space-between}
 .qf-bar b{font-variant-numeric:tabular-nums}
 .meter i.c-xp{background:var(--accent)}.meter i.c-hp{background:var(--warn)}
-.qf-stats{margin-top:18px}
+.qf-stats{margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 36px}
+.qf-stats .big{white-space:nowrap}
+/* four tiles across need a wide screen: two by two below that */
+@media (min-width:761px) and (max-width:1500px){body[data-page=quest] .grid>.s3:not(.sized){grid-column:span 6}}
 .qf-head{margin:18px 0 4px}
+.qf-water-top{justify-content:space-between;align-items:center;margin-bottom:6px}
+.qf-sips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}
+.qf-sips .btn{flex:1 1 auto;justify-content:center}
+.qf-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin-top:8px}
+.qf-totals .big{font-size:26px}
+.qf-totals small{color:var(--ink-3)}
+.qf-days{display:flex;align-items:flex-end;gap:4px;height:84px;margin-top:8px}
+.qf-days i{flex:1;border-radius:4px 4px 0 0;background:var(--ink-3);opacity:.4}
+.qf-days i.met{background:var(--accent);opacity:1}
+.qf-days-x{justify-content:space-between;margin:4px 0}
+.qf-reps li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:14px}
+.qf-reps b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .qf-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:6px 28px;align-items:start}
 .qf-cols ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:0 12px;align-content:start}
 .qf-cols .qf-head{margin-top:4px}
+.qf-cols .qf-bar+.qf-head{margin-top:22px}
+.qf-cols .qf-reps{display:block}
 .qf-cols .li{padding:5px 4px}
 .qf-name{font-size:18px;overflow-wrap:anywhere}
 p.row{flex-wrap:wrap}
@@ -1054,7 +1090,7 @@ async function sync() {
   } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } qfLoad(); gLoad(); aiPush(); }
 }
 function soon() { clearTimeout(soonT); if (session) soonT = setTimeout(sync, 1200); }
-function redraw() { if (typeof D !== 'undefined' && (D || menuEl || sizing)) return setTimeout(redraw, 600); render(); }
+function redraw() { if (typeof D !== 'undefined' && (D || menuEl || sizing || document.activeElement?.tagName === 'OPTION')) return setTimeout(redraw, 600); render(); }   // never under an open dropdown
 
 const chipText = () => ({ off: 'Sign in to sync', on: 'Synced', offline: 'Offline', error: 'Sync problem' })[syncState];
 const chip = () => `<button class="btn sm sync ${syncState === 'on' ? 'on' : syncState === 'off' ? '' : 'warn'}" id="sync-chip" data-act="sync" title="${chipText()}" aria-label="${chipText()}">${ic('cloud')}<span>${chipText()}</span></button>`;
@@ -1453,12 +1489,28 @@ function onHandCard() {
   if (s == null) return `<p class="muted small" style="margin-bottom:12px">Type what you have, and this follows along.</p><button class="btn sm" data-act="balance">${ic('edit')}Set amount</button>`;
   return tile(kr(s + net(monthTx(month).filter(x => month !== cur || x.date <= ymd()))));
 }
+/* money categories: a set to start from, plus the ones you have made. "+" in a dropdown means a new one. */
+const MONEY_CATS = { out: ['Food', 'Home', 'Transport', 'Shopping', 'Fun', 'Health', 'Subscriptions', 'Savings'], in: ['Salary', 'UGC', 'Gift', 'Refund'] };
+function moneyCats(type) {
+  const own = all('tx').filter(x => x.type === type && x.cat && x.cat !== 'Other').map(x => x.cat).sort((a, b) => a.localeCompare(b));
+  return [...new Set([...MONEY_CATS[type === 'in' ? 'in' : 'out'], ...own, 'Other'])];
+}
+const catChoices = (type, now = '') => [['', 'No category'], ...moneyCats(type).map(c => [c, c]), ['+', 'New category…']].map(([v, n]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(n)}</option>`).join('');
+/* what the dropdown and the name field add up to; an old category is reused whatever the capitals */
+const chosenCat = (type, picked, typed) => picked !== '+' ? picked : moneyCats(type).find(c => c.toLowerCase() === typed.trim().toLowerCase()) || typed.trim();
+function spendCard() {
+  const by = new Map();
+  for (const x of monthTx(month)) if (x.type === 'out') by.set(x.cat || 'No category', (by.get(x.cat || 'No category') || 0) + x.amount);
+  if (!by.size) return empty('Add an expense, and you see here what the money goes to.');
+  const rows = [...by].sort((a, b) => b[1] - a[1]), top = rows[0][1];
+  return `<div class="scroll" style="max-height:420px">${rows.map(([name, v]) => `<div class="spend-row"><div class="row"><span>${esc(name)}</span><b>${kr(v)}</b></div><div class="meter"><i style="width:${v / top * 100}%"></i></div></div>`).join('')}</div>${by.has('No category') ? '<p class="muted small" style="margin-top:12px">Edit an entry to give it a category.</p>' : ''}`;
+}
 function finAdd() {
   const d = ui.drafts, type = d['tx-type'] || 'out';
   return `<form class="fin-add" data-form="tx" novalidate><div class="seg" role="group" aria-label="Type"><button type="button" data-act="tx-type" data-v="out" aria-pressed="${type === 'out'}">Expense</button><button type="button" data-act="tx-type" data-v="in" aria-pressed="${type === 'in'}">Income</button></div>
     <input id="tx-amount" data-keep inputmode="decimal" placeholder="Amount in kr." aria-label="Amount in kroner" autocomplete="off"><input id="tx-desc" data-keep placeholder="${type === 'in' ? 'From what? For example salary' : 'On what? For example groceries'}" aria-label="Description" maxlength="120">
-    <div class="two"><input id="tx-cat" data-keep list="tx-cats" placeholder="Category" aria-label="Category, optional" maxlength="40"><input id="tx-date" type="date" aria-label="Date" value="${month === ymd().slice(0, 7) ? ymd() : month + '-01'}"></div>
-    <datalist id="tx-cats">${[...new Set(all('tx').map(x => x.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    <div class="two"><select id="tx-cat" data-keep data-cat="tx-newcat" aria-label="Category">${catChoices(type, d['tx-cat'])}</select><input id="tx-date" type="date" aria-label="Date" value="${month === ymd().slice(0, 7) ? ymd() : month + '-01'}"></div>
+    <input id="tx-newcat" data-keep placeholder="Name of the new category" aria-label="Name of the new category" maxlength="40" ${d['tx-cat'] === '+' ? '' : 'hidden'}>
     <p class="err" id="tx-err" role="alert" hidden></p><button class="btn pri">${ic('plus')}Add ${type === 'in' ? 'income' : 'expense'}</button></form>`;
 }
 function txCard() {
@@ -1676,21 +1728,60 @@ function gcalDialog() {
   });
 }
 
-/* ---------- QuestFit: read only ----------
-   Reads your own row in QuestFit's "saves" table and never writes to it. Kept on this device as
-   the finished numbers only, so the page also opens without a connection. */
+/* ---------- QuestFit ----------
+   Reads your own row in QuestFit's "saves" table. The one thing written back is the water counter (qfSend).
+   Kept on this device as the finished numbers only, so the page also opens without a connection. */
 const QF_APP = 'https://justmetobi.github.io/training-app/';
 let qf = readJson(S.questfit), qfBusy = false, qfError = '';
 const qfMine = () => session && qf && qf.user === session.user ? qf : null;
 
-function qfRules(save) {   // QuestFit's own calculations, in a worker that cannot save anything
+function qfRules(job) {   // QuestFit's own calculations, in a worker that cannot save anything itself
   return new Promise((res, rej) => {
     const w = new Worker('questfit-worker.js'), end = (fn, x) => { clearTimeout(t); w.terminate(); fn(x); };
     const t = setTimeout(() => end(rej, new Error('QuestFit took too long')), 10000);
-    w.onmessage = e => e.data.ok ? end(res, e.data.view) : end(rej, new Error(e.data.error));
+    w.onmessage = e => e.data.ok ? end(res, e.data) : end(rej, new Error(e.data.error));
     w.onerror = e => { e.preventDefault(); end(rej, new Error('QuestFit could not be loaded')); };
-    w.postMessage(save);
+    w.postMessage(job);
   });
+}
+/* Water: QuestFit's own rules do the counting, and like the app it is only saved if nothing newer has arrived. */
+const qfSip = { wait: 0, sending: 0, busy: false, error: '', saved: 0 };
+const QF_WHY = { day: 'QuestFit has not been opened today. Open it once, then this works.', waiting: 'QuestFit has something waiting, like the noon attack. Open QuestFit first.' };
+async function qfSend(ml) {
+  const user = session.user, mine = `/rest/v1/saves?user_id=eq.${user}`;
+  for (let tries = 0; tries < 3; tries++) {
+    const [row] = await api(mine + '&select=data,updated_at');
+    if (!row) throw new Error('none');
+    const at = Date.parse(row.updated_at), out = await qfRules({ save: row.data, water: ml, after: at });
+    stillIn(user);
+    const done = await api(`${mine}&updated_at=gte.${new Date(at).toISOString()}&updated_at=lt.${new Date(at + 1).toISOString()}&select=updated_at`,
+      { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { data: out.save, updated_at: new Date(out.save.meta.updatedAt).toISOString() } });
+    if (done?.length) return { user, at: done[0].updated_at, view: out.view, basic: false, v: 4 };
+  }
+  throw new Error('busy');
+}
+/* taps that come while one is being saved are added up and sent together */
+async function qfWater(ml) {
+  if (!session) return lock();
+  qfSip.wait += ml; qfSip.error = ''; redraw();
+  if (qfSip.busy) return;
+  qfSip.busy = true;
+  while (qfSip.wait) {
+    qfSip.sending = qfSip.wait; qfSip.wait = 0;
+    const had = qfMine()?.view?.water?.done;
+    try {
+      const next = await qfSend(qfSip.sending);
+      if (readJson(S.auth)?.user !== next.user) break;   // signed out meanwhile
+      qf = next; qfSip.saved++; writeJson(S.questfit, qf);
+      if (qf.view.water?.done && !had) toast('Your water quest is done in QuestFit', { ms: 5000 });
+    } catch (e) {
+      qfSip.wait = 0;
+      if (e.message !== 'same') qfSip.error = e instanceof TypeError ? 'Not saved: no connection.' : e.message === 'busy' ? 'Not saved: QuestFit was saving at the same time. Try again.' : QF_WHY[e.message] || 'Not saved. Use the counter in QuestFit this time.';
+      qfSip.sending = 0; await qfLoad(true);
+    }
+    qfSip.sending = 0;
+  }
+  qfSip.wait = qfSip.sending = 0; qfSip.busy = false; redraw();
 }
 async function qfBasic(save, user) {   // if the above fails: what can be read directly, plus level and rank from the friends card
   let c = {};
@@ -1702,16 +1793,16 @@ async function qfBasic(save, user) {   // if the above fails: what can be read d
 async function qfLoad(force) {
   if (qfBusy || !session) return;
   qfBusy = true;
-  const before = JSON.stringify(qfMine()), errBefore = qfError;
+  const before = JSON.stringify(qfMine()), errBefore = qfError, saved = qfSip.saved;
   try {
     const user = session.user, mine = qfMine(), where = `/rest/v1/saves?user_id=eq.${user}`;
     const [head] = await api(where + '&select=updated_at');
     if (!head) qf = { user, none: true };
-    else if (force || !mine?.view || mine.basic || mine.v !== 2 || mine.at !== head.updated_at) {
+    else if (force || !mine?.view || mine.basic || mine.v !== 4 || mine.at !== head.updated_at) {
       const [row] = await api(where + '&select=data,updated_at');
       let view, basic = false;
-      try { view = await qfRules(row.data); } catch { view = await qfBasic(row.data, user); basic = true; }
-      qf = { user, at: row.updated_at, view, basic, v: 2 };
+      try { view = (await qfRules({ save: row.data })).view; } catch { view = await qfBasic(row.data, user); basic = true; }
+      if (saved === qfSip.saved) qf = { user, at: row.updated_at, view, basic, v: 4 };   // not over a water tap saved meanwhile
     }
     if (readJson(S.auth)?.user !== user) return;   // signed out while this was loading
     qfError = ''; writeJson(S.questfit, qf);
@@ -1734,7 +1825,7 @@ function zoneBanner() {
 /* In the daily briefing: the hero and what is still to do today. */
 const qfWhen = iso => { const d = new Date(iso); return ymd(d) === ymd() ? 'at ' + hm(d) : shortDate(ymd(d)) + ' at ' + hm(d); };
 function qfStatus() {
-  const q = qfMine(); if (!q?.view) return session ? '' : 'Read only';
+  const q = qfMine(); if (!q?.view) return '';
   return (qfError === 'offline' ? 'Offline. ' : qfError ? 'Could not refresh. ' : '') + 'QuestFit last saved ' + qfWhen(q.at);
 }
 const qfOpen = () => `<a class="btn sm" style="color:inherit;text-decoration:none" href="${QF_APP}" target="_blank" rel="noopener noreferrer">Open QuestFit</a>`;
@@ -1742,29 +1833,50 @@ const qfNote = text => `<div class="connect"><p class="muted">${text}</p><div>${
 const qfBar = (name, value, max, cls = '') => `<div class="qf-bar"><div class="row"><span>${esc(name)}</span><b>${value} / ${max}</b></div><div class="meter" role="progressbar" aria-label="${esc(name)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"><i class="${cls}" style="width:${max > 0 ? Math.max(0, Math.min(100, value / max * 100)) : 0}%"></i></div></div>`;
 const num = n => Number(n || 0).toLocaleString('en-GB');
 
+const litres = ml => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
+function qfWaterHtml(w) {
+  const ml = clamp(w.ml + qfSip.wait + qfSip.sending, 0, 10000), sip = (id, n, label, x = '') => `<button class="btn ${x}" id="${id}" data-act="qf-water" data-ml="${n}" ${n < 0 && !ml ? 'disabled' : ''}>${label}</button>`;
+  return `<div class="row qf-water-top"><div class="big">${litres(ml)}<small> of ${litres(w.goal)} L</small></div>${ml >= w.goal ? '<span class="tag go">Done</span>' : ''}</div>
+    <div class="meter" role="progressbar" aria-label="Water" aria-valuemin="0" aria-valuemax="${w.goal}" aria-valuenow="${ml}"><i class="c-xp" style="width:${Math.min(100, ml / w.goal * 100)}%"></i></div>
+    <div class="qf-sips">${sip('w-less', -w.step, `<span aria-hidden="true">−${w.step}</span><span class="sr">Remove ${w.step} millilitres</span>`)}${sip('w-more', w.step, `+${w.step} ml`, 'pri')}${sip('w-glass', w.glass, `Glass ${w.glass} ml`)}</div>
+    <p class="muted small">${!w.linked ? 'No water quest today, so this only counts the water.' : w.done ? 'Your water quest is ticked off in QuestFit.' : `At ${litres(w.goal)} L your water quest is ticked off in QuestFit.`}</p>${qfSip.error ? `<p class="err" role="alert">${esc(qfSip.error)}</p>` : ''}`;
+}
+function qfStatsHtml(s) {
+  const t = ymd(), days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13)), by = new Map(s.days.map(d => [d[0], d])), max = Math.max(1, ...days.map(d => by.get(d)?.[1] || 0));
+  const bars = days.map(d => { const [, n, met] = by.get(d) || [d, 0, false]; return `<i class="${met ? 'met' : ''}" style="height:${n ? Math.max(8, n / max * 100) : 3}%" title="${shortDate(d)}: ${plural(n, 'quest')}${met ? ', goal reached' : ''}"></i>`; }).join('');
+  return `<div class="qf-cols">
+    <div><div class="label qf-head">All time</div><div class="qf-totals">${s.totals.map(([name, x]) => `<div><div class="big">${name === 'Best combo' ? '×' : ''}${num(x)}</div><small>${esc(name)}</small></div>`).join('')}</div></div>
+    <div><div class="label qf-head">Attributes</div>${s.attrs.map(([name, pts]) => qfBar(`${name}, level ${Math.floor(pts / 10) + 1}`, pts % 10, 10, 'c-xp')).join('')}
+      <div class="label qf-head">Quests done, last 14 days</div><div class="qf-days" role="img" aria-label="${days.filter(d => by.get(d)?.[2]).length} of the last 14 days reached the goal">${bars}</div><div class="row qf-days-x muted small"><span>${shortDate(days[0])}</span><span>Today</span></div><p class="muted small">Bright bars are days you reached the goal.</p></div>
+    ${s.reps.length ? `<div><div class="label qf-head">Lifetime totals</div><ul class="qf-reps">${s.reps.map(([name, x, unit]) => `<li><span>${esc(name)}</span><b>${num(x)} ${esc(unit)}</b></li>`).join('')}</ul></div>` : ''}</div>`;
+}
+
 function qfCards() {
   const q = qfMine(), v = q?.view, one = (title, body) => [card('qf', title, 'full', () => body)];
-  if (!session) return one('Not signed in', `<div class="connect"><h2>Your hero, without opening the app</h2><p class="muted">Sign in with your QuestFit email and password to see your level, HP, streak, coins, today's quests and the enemy. The dashboard only reads from QuestFit.</p><div><button class="btn pri" data-act="sync">${ic('cloud')}Sign in</button></div></div>`);
+  if (!session) return one('Not signed in', `<div class="connect"><h2>Your hero, without opening the app</h2><p class="muted">Sign in with your QuestFit email and password to see your level, HP, streak, coins, today's quests, the enemy and your stats.</p><div><button class="btn pri" data-act="sync">${ic('cloud')}Sign in</button></div></div>`);
   if (q?.none) return one('No save found', qfNote('This account has no QuestFit save online yet. In QuestFit, turn on cloud sync with the same login.'));
   if (!v) return one('QuestFit', qfNote(qfError === 'offline' ? 'No connection. Your hero shows up once you are online.' : qfError ? 'Could not reach QuestFit right now. It is tried again shortly.' : 'Getting your hero…'));
   const day = v.day && v.day.key === ymd() ? v.day : null, boss = v.boss && v.boss.week === monday(ymd()) ? v.boss : null;
   const actions = () => `<button class="btn sm" data-act="qf-refresh">Refresh</button>${qfOpen()}`;
-  const hero = card('qf-hero', 'Hero', !q.basic && day ? 's4' : 's6', () => `<div class="qfw">${qfArt(v)}<div class="qfw-info"><div class="big">${v.level == null ? '' : `<small>Level</small> ${v.level} `}</div>
+  const four = !!(day && v.water && !q.basic), tile = four ? 's3' : 's4';   // four tiles across with the water counter
+  const hero = card('qf-hero', 'Hero', !q.basic && day ? tile : 's6', () => `<div class="qfw">${qfArt(v)}<div class="qfw-info"><div class="big">${v.level == null ? '' : `<small>Level</small> ${v.level} `}</div>
     <p><b>${esc(v.name)}</b><br><span class="muted">${esc([v.hunter, v.rank].filter(Boolean).join(' · '))}</span></p></div></div>
     ${v.need ? qfBar('XP', v.xp, v.need, 'c-xp') : ''}${v.maxHp ? qfBar('HP', v.hp, v.maxHp, 'c-hp') : ''}
     <div class="stats3 qf-stats"><div><div class="label">Streak</div><div class="big">${num(v.streak)}<small> ${v.streak === 1 ? 'day' : 'days'}</small></div></div><div><div class="label">Coins</div><div class="big">${num(v.coins)}</div></div>${v.maxHp || v.hp == null ? '' : `<div><div class="label">HP</div><div class="big">${v.hp}</div></div>`}</div>
     ${q.basic ? '<p class="muted small">Only some numbers can be shown right now. Level and rank come from your friends card.</p>' : day || !v.day ? '' : `<p class="muted small">HP and streak are as of ${shortDate(v.day.key)}. They can change when you open QuestFit.</p>`}`, actions);
   if (q.basic) return [hero];
-  if (!day) return [hero, card('qf-enemy', 'Today', 's6', () => qfNote('QuestFit has not been opened today, so there is no enemy or quest list yet. Open it once and they appear here.'))];
+  const stats = v.stats ? [card('qf-stats', 'Your stats', 'full', () => qfStatsHtml(v.stats))] : [];
+  if (!day) return [hero, card('qf-enemy', 'Today', 's6', () => qfNote('QuestFit has not been opened today, so there is no enemy, quest list or water counter yet. Open it once and they appear here.')), ...stats];
+  const water = four ? [card('qf-water', 'Water', tile, () => qfWaterHtml(v.water))] : [];
 
   const e = day.enemy, won = day.met && !day.rest && !day.sick;
-  const enemy = card('qf-enemy', "Today's enemy", 's4', () => `<p class="row"><b class="qf-name">${esc(e.name)}</b>${won ? '<span class="tag go">Defeated</span>' : day.rest ? '<span class="tag">Asleep, rest day</span>' : day.sick ? '<span class="tag">Sick day, no damage</span>' : `<span class="tag hot">Hits for ${e.attack}</span>`}</p>
-    ${qfBar('Enemy HP', e.hp, e.max, 'c-hp')}<div class="label qf-head">Today's goal</div>${day.goals.map(([name, got, need]) => qfBar(name, got, need, got >= need ? 'c-xp' : '')).join('')}`);
+  const enemy = card('qf-enemy', "Today's enemy", tile, () => `<p class="row"><b class="qf-name">${esc(e.name)}</b>${won ? '<span class="tag go">Defeated</span>' : day.rest ? '<span class="tag">Asleep, rest day</span>' : day.sick ? '<span class="tag">Sick day, no damage</span>' : `<span class="tag hot">Hits for ${e.attack}${e.anger ? `, angry ×${e.anger}` : ''}</span>`}</p>
+    ${e.armorMax ? qfBar(e.armor ? 'Armor, broken by tasks' : 'Armor broken', e.armor, e.armorMax) : ''}${qfBar('Enemy HP', e.hp, e.max, 'c-hp')}<div class="label qf-head">Today's goal</div>${day.goals.map(([name, got, need]) => qfBar(name, got, need, got >= need ? 'c-xp' : '')).join('')}`);
   const groups = [['Workouts', 'workout'], ['Tasks', 'task'], ['Recovery', 'recovery'], ['Extra', 'extra']].map(([name, kind]) => [name, day.quests.filter(x => x.kind === kind)]).filter(([, l]) => l.length);
   const quests = card('qf-quests', `Today's quests, ${day.quests.filter(x => x.done).length} of ${day.quests.length} done`, 'full', () => groups.length ? `<div class="qf-cols">${groups.map(([name, l]) => `<div><div class="label qf-head">${name}, ${l.filter(x => x.done).length} of ${l.length}</div>
     <ul>${l.map(x => `<li class="li${x.done ? ' done' : ''}"><span class="check qf-check" aria-pressed="${x.done}" role="img" aria-label="${x.done ? 'Done' : 'Not done'}">${ic('check')}</span><span class="main"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></span></li>`).join('')}</ul></div>`).join('')}</div>` : empty('No quests today'));
-  const bossCard = card('qf-boss', 'Weekly boss', 's4', () => boss ? `<p class="row"><b class="qf-name">${esc(boss.name)}</b>${boss.defeated ? '<span class="tag go">Defeated</span>' : ''}</p>${qfBar('Boss HP', boss.defeated ? 0 : boss.hp, boss.max, 'c-hp')}` : empty('No boss yet this week'));
-  return [hero, enemy, bossCard, quests];
+  const bossCard = card('qf-boss', 'Weekly boss', tile, () => boss ? `<p class="row"><b class="qf-name">${esc(boss.name)}</b>${boss.defeated ? '<span class="tag go">Defeated</span>' : ''}</p>${qfBar('Boss HP', boss.defeated ? 0 : boss.hp, boss.max, 'c-hp')}` : empty('No boss yet this week'));
+  return [hero, enemy, ...water, bossCard, quests, ...stats];
 }
 
 /* ---------- Spotify login ----------
@@ -1896,48 +2008,89 @@ function soMatch(name) {
   const l = SO.data?.speakers || [], one = String(name || '').replace(/ \+ \d+$/, '');
   return l.find(g => g.name === name) || l.find(g => g.players?.includes(one)) || null;
 }
+/* A speaker by its ID. Sonos renumbers a group when it changes; the part before ":" is still the speaker leading it. */
+function soBy(id, name) {
+  if (!id) return null;
+  const l = SO.data?.speakers || [], lead = x => String(x).split(':')[0];
+  return l.find(g => g.id === id) || l.find(g => lead(g.id) === lead(id)) || (name ? soMatch(name) : null);
+}
 /* Where the music is: a Sonos speaker, or a device Spotify controls. A place picked by hand ("spotify" or a speaker)
    counts until the music itself moves. */
 function spWhere() {
-  const s = SPD.state, l = SO.data?.connected ? SO.data.speakers : [], by = id => l.find(g => g.id === id);
+  const s = SPD.state, by = id => SO.data?.connected ? soBy(id) : null;
   const sonos = SPD.pick === 'spotify' ? null : by(SPD.pick) || (s?.sonos && (by(s.sonos) || { id: s.sonos, name: s.device?.name })) || (s?.device?.is_restricted && soMatch(s.device.name)) || null;
   return { sonos: sonos || null, device: s?.sonos ? null : s?.device || null };
 }
 const soPlaying = r => r.state === 'PLAYBACK_STATE_PLAYING' || r.state === 'PLAYBACK_STATE_BUFFERING';
+/* The same song, told two ways? The two differ in what they put after the name. */
+const soSame = (a, b) => { const cut = x => String(x || '').toLowerCase().replace(/(?!^)\s*[([].*$| - .*$/, '').trim(); return cut(a) === cut(b); };
 /* What Spotify said, with what Sonos knows better: playing or not, position, volume, shuffle and repeat.
-   Music that Sonos started itself (a favourite) is unknown to Spotify, so then the song comes from Sonos too. */
+   Music that Sonos started itself (a favourite) is unknown to Spotify, so then the song comes from Sonos too.
+   The speaker stays on screen (SPD.stick) until Spotify plays somewhere else or you pick another place. */
 async function soOver(s) {
   const mine = SPD.state?.sonos ? SPD.state : null, was = s?.item ? s : mine || s;   // Spotify may go quiet about a paused speaker
+  if (s?.is_playing && !s.device?.is_restricted && !SPD.pick) SPD.stick = null;
   const closed = !!was?.device?.is_restricted, quiet = !s?.is_playing, picked = SPD.pick === 'spotify' ? null : SPD.pick;
   // Sonos is asked when the music is (or may be) on a speaker, or you picked one
-  if (!session || (SPD.pick === 'spotify' && !closed) || !(picked || closed || (quiet && (ui.sonos || page === 'spotify')))) return s;
+  if (!session || (SPD.pick === 'spotify' && !closed) || !(picked || closed || (quiet && (SPD.stick || ui.sonos || page === 'spotify')))) return s;
   // away from the Spotify page, Sonos is only asked when the music is on a speaker, plus once to find what Sonos started itself
-  if (page !== 'spotify' && !closed && !picked && SPD.soChecked) return s;
+  if (page !== 'spotify' && !closed && !picked && !SPD.stick && SPD.soChecked) return s;
   SPD.soChecked = true;
   if (SO.user !== session.user) soReset();
   if (!SO.data || Date.now() - SO.at > 60000) await soLoad();
   if (!SO.data?.connected) return s;
-  const l = SO.data.speakers, by = id => l.find(x => x.id === id), named = closed ? soMatch(was.device.name) : null;
+  const l = SO.data.speakers, named = was?.device ? soMatch(was.device.name) : null, held = soBy(SPD.stick?.id, SPD.stick?.name);
   try {
-    let g = by(picked) || (quiet && by(ui.sonos)) || named, r = g && await soCall('now', { group: g.id });
+    let g = soBy(picked) || (quiet && (held || soBy(ui.sonos))) || named, r = g && await soCall('now', { group: g.id });
     // nothing there? now and then, look whether another speaker is playing (something started in the Sonos app)
     if (!picked && !closed && page === 'spotify' && !(r && soPlaying(r)) && Date.now() - SPD.looked > 30000) {
       SPD.looked = Date.now();
       for (const x of l.filter(x => x !== g).slice(0, 3)) { const y = await soCall('now', { group: x.id }); if (soPlaying(y)) { g = x; r = y; break; } }
     }
     if (!g) return s;
-    SO.error = '';
-    if (!picked && !closed && !soPlaying(r) && mine?.sonos !== g.id) return s;   // nothing is on there: leave Spotify's picture
-    const known = named?.id === g.id && was.item && (!r.title || r.title === was.item.name);
-    if (!picked && !known && !r.title) return s;
+    SPD.fails = 0; SO.error = '';
+    // A speaker that is not playing is shown if you picked it, the music is on it, or it already is on screen. Otherwise only
+    // if it is paused in the middle of something and it is the one you were on, or Spotify has nothing to show.
+    const shown = !!mine && soBy(mine.sonos)?.id === g.id;
+    if (!picked && !closed && !soPlaying(r) && !shown && !(r.state === 'PLAYBACK_STATE_PAUSED' && r.title && (held?.id === g.id || !was?.item))) return s;
+    const prev = shown && mine.item ? mine : null;   // what was shown for this speaker
+    const here = named?.id === g.id && !!was.item;                                   // Spotify has the music here
+    let known = here && (!r.title || soSame(r.title, was.item.name));
+    // at a new song Sonos can be a moment behind: it is only believed over Spotify if it still differs at the next look
+    if (known) SPD.differs = '';
+    else if (here && !quiet && !was.own && SPD.differs !== r.title) { SPD.differs = r.title; known = true; }
+    if (!picked && !known && !r.title && !prev) return s;
     if ((picked || soPlaying(r)) && ui.sonos !== g.id) { ui.sonos = g.id; saveUi(); }   // the speaker used last
-    const base = known ? was : { own: true, item: r.title ? { type: 'track', name: r.title, artists: r.artist ? [{ name: r.artist }] : [], duration_ms: r.duration } : null, device: { name: g.name, type: 'Speaker', is_restricted: true, is_active: true } };
+    SPD.stick = { id: g.id, name: g.name };
+    const base = known ? was : !r.title && prev && r.state !== 'PLAYBACK_STATE_IDLE' ? prev
+      : { own: true, item: r.title ? { type: 'track', name: r.title, artists: r.artist ? [{ name: r.artist }] : [], duration_ms: r.duration } : null, device: { name: g.name, type: 'Speaker', is_restricted: true, is_active: true } };
     return { ...base, sonos: g.id, is_playing: soPlaying(r), progress_ms: r.position ?? base.progress_ms ?? 0, shuffle_state: r.shuffle, repeat_state: r.repeat,
       device: { ...base.device, volume_percent: r.volume, supports_volume: r.volume != null && !r.fixed } };
   } catch (e) {
-    SO.error = soProblem(e); if (e.code === 'gone' || e.code === 'reconnect') { SO.data = null; SO.at = 0; }
-    return s;
+    if (e.code === 'gone' || e.code === 'reconnect') SO.at = 0;   // read the speakers again at the next look
+    if (++SPD.fails >= 3) SO.error = soProblem(e);
+    // a bad answer or two changes nothing on screen
+    return mine && SPD.fails < 10 && (quiet || closed) ? { ...mine, progress_ms: spProgress() } : s;
   }
+}
+/* one button on a speaker. If the speakers were regrouped meanwhile, read them again and try once more. */
+async function soSend(group, command, value) {
+  try { await soCall('command', { group, command, value }); }
+  catch (e) {
+    if (e.code === 'reconnect') { SO.at = 0; soLoad(); }
+    if (e.code !== 'gone') throw e;
+    const name = soBy(group)?.name; SO.at = 0; await soLoad();
+    const g = soBy(group, name); if (!g) throw e;
+    await soCall('command', { group: g.id, command, value });
+  }
+}
+/* Look at a speaker. If Spotify can reach it too and is playing elsewhere, the music moves there. */
+function soChoose(id) {
+  const g = soBy(id); if (!g) return;
+  const s = SPD.state, reach = (SPD.devices || []).find(d => d.id && !d.is_restricted && soMatch(d.name)?.id === g.id);
+  SPD.pick = ui.sonos = g.id; saveUi(); SPD.seq++; SPD.asked = 0; SPD.results = null; SPD.stick = { id: g.id, name: g.name };
+  if (reach && s?.is_playing && !s.sonos && s.device?.id !== reach.id) return spDo('PUT', '/me/player', {}, { device_ids: [reach.id], play: true });
+  spPaint(); spRefresh();
 }
 
 /* your Sonos favourites: the one way to choose what a Sonos speaker plays */
@@ -1969,8 +2122,8 @@ function soFavHtml() {
 async function soStart(i) {
   const f = SO.favorites?.[i], g = soPick(); if (!f || !g) return;
   SPD.seq++; SPD.pick = g.id;
-  try { await soCall('command', { group: g.id, command: 'favorite', value: f.id }); }
-  catch (e) { if (e.code === 'gone' || e.code === 'reconnect') { SO.at = 0; soLoad(); } return toast(soProblem(e)); }
+  try { await soSend(g.id, 'favorite', f.id); }
+  catch (e) { return toast(soProblem(e)); }
   ui.sonos = g.id; saveUi(); SPD.seq++; toast(`Starting ${short(f.name)} on ${g.name}`, { ms: 4000 });
   setTimeout(spRefresh, 800); setTimeout(spRefresh, 2500);
 }
@@ -1990,14 +2143,14 @@ async function soReturn(q) {
   catch (e) { toast(soProblem(e), { ms: 12000 }); }
 }
 async function soOff() {
-  try { await soCall('disconnect'); soReset(); await soLoad(); soFavs(); if (SPD.state?.sonos) SPD.state = undefined; spPaint(); spRefresh(); toast('Sonos is disconnected.'); }
+  try { await soCall('disconnect'); soReset(); SPD.stick = null; SPD.pick = null; await soLoad(); soFavs(); if (SPD.state?.sonos) SPD.state = undefined; spPaint(); spRefresh(); toast('Sonos is disconnected.'); }
   catch (e) { toast(soProblem(e)); }
 }
 async function soCmd(group, command, value) {
   SPD.seq++;
   await spGuard(async () => {
-    try { await soCall('command', { group, command, value }); }
-    catch (e) { if (e.code === 'gone' || e.code === 'reconnect') { SO.data = null; SO.at = 0; } throw new Error(soProblem(e)); }
+    try { await soSend(group, command, value); }
+    catch (e) { throw new Error(soProblem(e)); }
   });
   SPD.seq++; setTimeout(spRefresh, 700); setTimeout(spRefresh, 2200);
 }
@@ -2010,7 +2163,7 @@ function spCmd(command, value) {
 /* why the buttons are off on a closed speaker, and what helps */
 function soHint(d) {
   const say = t => `<p class="muted small">${t}</p>`, off = esc(spShut(d));
-  if (SO.data?.connected === false && SO.data.ready) return say(off + ' If it is a Sonos speaker, connect Sonos to use these buttons.') + `<div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="so-connect" data-k="so-connect">Connect Sonos</button></div>`;
+  if (SO.data?.connected === false && SO.data.ready) return say(off + (SO.data.lost ? ' Sonos needs you to connect again.' : ' If it is a Sonos speaker, connect Sonos to use these buttons.')) + `<div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="so-connect" data-k="so-connect">Connect Sonos</button></div>`;
   if (SO.error) return say(off) + `<p class="err" role="alert">${esc(SO.error)}</p>`;
   if (SO.data?.connected && !soMatch(d.name)) return say(off + ` Sonos lists no speaker called ${esc(d.name)}.`);
   return say(off + ' Use it directly, or move the music to another device above.');
@@ -2018,7 +2171,7 @@ function soHint(d) {
 
 /* What the page knows right now. Nothing of it is saved. */
 let SPD, spFor = '';
-const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, pick: null, heard: undefined, looked: 0, queue: null, queueFor: '', queueAt: 0, filter: '', results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
+const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, pick: null, stick: null, fails: 0, misses: 0, differs: '', hold: null, heard: undefined, looked: 0, queue: null, queueFor: '', queueAt: 0, filter: '', results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
 spReset();
 soReset();
 /* a search belongs to where and when it was typed: leaving the page or the place forgets it */
@@ -2047,11 +2200,14 @@ function spPlacesHtml() {
   const w = spWhere(), speakers = SO.data?.connected ? SO.data.speakers : [], l = spDeviceList(), here = spHereId;
   if (!SPD.devices && !speakers.length) return SPD.error ? '' : '<p class="muted small">Looking for your devices…</p>';
   const chip = (on, attr, icon, name, off, cls = '') => `<button class="place ${cls}" ${attr} aria-pressed="${on}" ${off ? 'disabled' : ''}>${ic(icon)}<span>${name}</span></button>`;
-  const spot = l.map((d, i) => d.is_restricted && speakers.length && soMatch(d.name) ? '' : chip(!w.sonos && !!d.is_active && !SPD.state?.sonos, `data-act="sp-device" data-k="dev${i}" data-i="${i}" title="${d.is_restricted ? 'Cannot be controlled from here' : esc(d.type)}"`, spKind(d.type), esc(d.id === here ? 'This window' : d.name), d.is_restricted || !d.id, 'sp-dev')).join('');
-  const sonos = speakers.map((g, i) => chip(w.sonos?.id === g.id, `data-act="so-speaker" data-v="${esc(g.id)}" data-k="spk${i}"`, 'speaker', `${esc(g.name)} <small>Sonos</small>`)).join('');
+  // a Sonos speaker has one button, under its Sonos name, even when Spotify lists it too
+  const twin = d => speakers.length && (d.is_restricted || spKind(d.type) === 'speaker') && soMatch(d.name);
+  const spot = l.map((d, i) => twin(d) ? '' : chip(!w.sonos && !!d.is_active && !SPD.state?.sonos, `data-act="sp-device" data-k="dev${i}" data-i="${i}" title="${d.is_restricted ? 'Cannot be controlled from here' : esc(d.type)}"`, spKind(d.type), esc(d.id === here ? 'This window' : d.name), d.is_restricted || !d.id, 'sp-dev')).join('');
+  const at = w.sonos?.id || (w.device?.is_active && twin(w.device)?.id);
+  const sonos = speakers.map((g, i) => chip(at === g.id, `data-act="so-speaker" data-v="${esc(g.id)}" data-k="spk${i}"`, 'speaker', `${esc(g.name)} <small>Sonos</small>`)).join('');
   const own = matchMedia('(pointer: coarse)').matches || here ? '' : `<button class="place" data-act="sp-here" data-k="sp-here" title="Plays in this browser tab, with Spotify's own player" ${spSdkBusy ? 'disabled' : ''}>${ic('play')}<span>${spSdkBusy ? 'Starting…' : 'Play in this window'}</span></button>`;
   // (under a closed speaker the hint already has this button)
-  const link = session && SO.data?.ready && SO.data.connected === false && !SPD.state?.device?.is_restricted ? `<button class="place" data-act="so-connect" data-k="so-connect-place">${ic('speaker')}<span>Connect Sonos</span></button>` : '';
+  const link = session && SO.data?.ready && SO.data.connected === false && !SPD.state?.device?.is_restricted ? `<button class="place" data-act="so-connect" data-k="so-connect-place">${ic('speaker')}<span>${SO.data.lost ? 'Reconnect' : 'Connect'} Sonos</span></button>` : '';
   return `<div class="places" role="group" aria-label="Where the music plays">${spot}${sonos}${own}${link}</div>`;
 }
 function spSongHtml() {
@@ -2155,10 +2311,10 @@ function spBar() {
 
 /* "watch": trouble from the background refresh stays on the card until it works again. Trouble after a press is told once. */
 async function spGuard(fn, watch) {
-  try { await fn(); if (watch && SPD.error) { SPD.error = ''; spPaint(); } return true; }
+  try { await fn(); if (watch) SPD.misses = 0; if (watch && SPD.error) { SPD.error = ''; spPaint(); } return true; }
   catch (e) {
     if (e.code === 'reconnect') redraw();
-    else if (watch) { SPD.error = spProblem(e); spPaint(); }
+    else if (watch) { if (++SPD.misses > 1 || !SPD.state || e.code === 'wait') { SPD.error = spProblem(e); spPaint(); } }   // one lost answer is not news
     else toast(spProblem(e));
     return false;
   }
@@ -2171,10 +2327,13 @@ async function spRefresh() {
     if (data !== SPD || seq !== SPD.seq) return;   // something was pressed meanwhile: this answer is already old
     // the music started, or moved: follow it again, whatever was picked by hand
     const heard = said?.is_playing ? said.device?.id || said.device?.name || '' : '';
-    if (heard && SPD.heard !== undefined && heard !== SPD.heard) SPD.pick = null;
+    const picked = SPD.pick && SPD.pick !== 'spotify' ? soBy(SPD.pick) : null;
+    if (heard && SPD.heard !== undefined && heard !== SPD.heard && !(picked && soMatch(said.device?.name)?.id === picked.id)) SPD.pick = null;
     SPD.heard = heard;
-    const s = await soOver(said);
+    let s = await soOver(said);
     if (data !== SPD || seq !== SPD.seq) return;
+    // just after play or pause the old answer can still come back: the button you pressed counts for a moment
+    if (s && SPD.hold && Date.now() - SPD.hold.at < 1800) s = { ...s, is_playing: SPD.hold.playing };
     SPD.state = s; SPD.at = Date.now();
     const song = s?.item && !s.own ? s.item.uri || s.item.name : '';
     if (page === 'spotify' && (song !== SPD.queueFor || (song && Date.now() - SPD.queueAt > 30000))) { if (song !== SPD.queueFor) SPD.queue = song ? null : []; SPD.queueFor = song; if (song) spQueue(); }
@@ -2332,14 +2491,15 @@ const PAGES = {
     card('diff', 'Difference', 's3 keep half', () => { const n = net(monthTx(month)); return tile((n > 0 ? '+' : n < 0 ? '−' : '') + kr(Math.abs(n))); }),
     card('hand', month === ymd().slice(0, 7) ? 'You have now' : 'At month end', 's3 keep half', onHandCard, () => startBalance(month) == null ? '' : `<button class="ib quiet" data-act="balance" title="Change" aria-label="Change what you have">${ic('edit')}</button>`),
     card('add', 'Add money in or out', 's4', finAdd), card('bars', 'In and out, last 6 months', 's8', barsCard),
-    card('tx', 'All entries this month', 's5', txCard), card('line', 'Through the month', 's7', lineCard)] }
+    card('spend', 'Where the money went', 's4', spendCard), card('tx', 'All entries this month', 's8', txCard), card('line', 'Through the month', 'full', lineCard)] }
 };
 const MAIN4 = ['week', 'projects', 'jobs', 'notes'];
 let page = 'week';
 
 function layout() {
   const defs = PAGES[page].cards(), s = setting('layout-' + page, { order: [], hidden: [] });
-  const pos = c => { const i = s.order.indexOf(c.id); return i < 0 ? 100 + defs.indexOf(c) : i; };
+  // a card added since you arranged the page goes after the one it normally follows
+  const pos = c => { const i = s.order.indexOf(c.id); if (i >= 0) return i; const n = defs.indexOf(c); return n ? pos(defs[n - 1]) + .01 : -1; };
   return { defs: [...defs].sort((a, b) => pos(a) - pos(b)), hidden: s.hidden, size: screenKind() && s[screenKind()] || {} };
 }
 const screenKind = () => innerWidth > 1280 ? 'big' : innerWidth > 760 ? 'mid' : '';   // on a phone every box is full width
@@ -2566,7 +2726,7 @@ function render() {
   const vis = L.defs.filter(c => !L.hidden.includes(c.id));
   const own = vis.some(c => L.size[c.id]);
   $('#page').innerHTML = `<div class="grid${own ? ' pack' : ''}" data-drop="card">${vis.map(c => { const z = L.size[c.id] || {}; return `<section class="card glass ${c.size}${z.w ? ' sized' : ''}${z.h ? ' tall' : ''}" data-id="${c.id}" data-drag="card"${z.w || z.h ? ` style="${z.w ? `--w:${+z.w};` : ''}${z.h ? `--h:${+z.h}px` : ''}"` : ''}><header class="card-h"><h2 class="label">${esc(c.title)}</h2>${c.actions ? c.actions() : ''}${vis.length > 1 ? `<button class="ib grip" data-grip title="Drag to move this card" aria-label="Drag to move the card ${esc(c.title)}">${ic('grip')}</button>` : ''}</header><div class="card-b${z.h ? ' scroll' : ''}">${c.body()}</div><button class="rs" data-resize title="Drag to resize. Double-click for the normal size." aria-label="Resize the card ${esc(c.title)}: drag, or use the arrow keys"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 5L5 14M14 10l-4 4"/></svg></button></section>`; }).join('') || empty('All cards on this page are hidden. Use Cards at the top to show them again.')}</div>`;
-  for (const el of $$('#page [data-keep]')) if (ui.drafts[el.id]) el.value = ui.drafts[el.id];
+  for (const el of $$('#page [data-keep]')) if (ui.drafts[el.id]) { el.value = ui.drafts[el.id]; if (el.selectedIndex < 0) el.value = ''; }   // a choice that is gone
   pack(); watchCards();
   $$('.scroll').forEach((x, i) => { if (scr[i]) x.scrollTop = scr[i]; });
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
@@ -2577,8 +2737,9 @@ function render() {
 }
 function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page;
   if (page === 'spotify' && p !== 'spotify') spForget();
-  // a speaker picked by hand, with nothing playing on it, is forgotten when you leave the music page
-  if (p !== 'spotify' && SPD.pick && !(SPD.state?.sonos && SPD.state.is_playing)) { SPD.pick = null; SPD.asked = 0; }
+  if (p !== 'quest') qfSip.error = '';   // an old "not saved" is not news next time
+  // a speaker with nothing on it is forgotten when you leave the music page
+  if (p !== 'spotify' && !(SPD.state?.sonos && SPD.state.item)) { SPD.stick = null; if (SPD.pick) { SPD.pick = null; SPD.asked = 0; } }
   page = p; if (p === 'quest') qfLoad(); if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) { scrollTo(0, 0); enter(); } }
 addEventListener('popstate', () => { const was = page; page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; if (was === 'spotify' && page !== was) spForget(); render(); if (page !== was) enter(); if (page === 'quest') qfLoad(); });
 
@@ -2607,6 +2768,7 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
   const html = f => { const v = values[f.k] ?? f.def ?? '', id = 'f-' + f.k, req = f.req ? 'required' : '';
     if (f.type === 'toggle') return `<div class="f tog"><span id="${id}-l">${f.label}</span><button type="button" class="switch" role="switch" id="${id}" aria-checked="${!!v}" aria-labelledby="${id}-l" data-toggle></button></div>`;
     if (f.type === 'pick') return `<div class="f"><span class="fl" id="${id}-l">${f.label}</span><div class="pick" role="radiogroup" id="${id}" data-v="${v}" aria-labelledby="${id}-l">${f.opts.map((o, i) => `<button type="button" role="radio" aria-checked="${v === i + 1}" data-pick="${i + 1}">${f.icon(i + 1)}${o}</button>`).join('')}</div></div>`;
+    if (f.type === 'cat') return `<div class="f ${f.half ? 'half' : ''}"><label class="fq"><span>${f.label}</span><select id="${id}" data-cat="${id}-new">${catChoices(values.type, v)}</select></label><input id="${id}-new" maxlength="40" placeholder="Name of the new category" aria-label="Name of the new category" hidden></div>`;
     const inp = f.type === 'textarea' ? `<textarea id="${id}" maxlength="20000" ${req} placeholder="${esc(f.ph || '')}" ${f.rows ? `rows="${f.rows}"` : ''}>${esc(v)}</textarea>`
       : f.type === 'select' ? `<select id="${id}">${Object.entries(f.opts).map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`
       : `<input id="${id}" type="${f.type === 'money' ? 'text' : f.type || 'text'}" ${f.type === 'money' ? 'inputmode="decimal"' : ''} ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} value="${esc(f.type === 'money' ? moneyInput(v === '' ? null : v) : v)}" ${req} placeholder="${esc(f.ph || '')}" maxlength="${f.len || 300}" autocomplete="off">`;
@@ -2623,6 +2785,7 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
     if (b.dataset.x === 'no') d.close(); if (b.dataset.x === 'del') { d.close(); onDelete(); }
   });
   F.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); F.requestSubmit(); } });
+  F.addEventListener('input', e => { const cat = e.target.id === 'f-type' && $('#f-cat', d); if (cat) { cat.innerHTML = catChoices(e.target.value, cat.value); $('#f-cat-new', d).hidden = cat.value !== '+'; } });
   F.addEventListener('submit', async e => {
     e.preventDefault(); const out = {}, go = $('.btn.pri', F); if (go.disabled) return;
     for (const f of fields) { const el = $('#f-' + f.k, d); let v;
@@ -2631,6 +2794,7 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
       else { v = el.value.trim();
         if (f.req && !v) { el.focus(); return err(`Fill in "${f.label}".`); }
         if (el.validity.badInput) { el.focus(); return err(`"${f.label}" is not complete.`); }
+        if (f.type === 'cat') { v = chosenCat($('#f-type', d)?.value, el.value, $(`#f-${f.k}-new`, d).value); if (el.value === '+' && !v) { $(`#f-${f.k}-new`, d).focus(); return err('Name the new category.'); } }
         if (f.type === 'money' && v) { v = parseMoney(v); if (v == null || (v <= 0 && !f.neg)) { el.focus(); return err('Write the amount as a number, for example 249,50.'); } }
         if (f.type === 'number') { v = Math.round(+v); if (!(v >= f.min && v <= f.max)) { el.focus(); return err(`"${f.label}" must be between ${f.min} and ${f.max}.`); } } }
       out[f.k] = v; }
@@ -2697,7 +2861,7 @@ const FORM = {
   session: { name: 'session', label: 'label', fields: () => [{ k: 'label', label: 'What you worked on' }, { k: 'minutes', label: 'Minutes', type: 'number', min: 1, max: 600, half: 1 }, { k: 'date', label: 'Day', type: 'date', req: 1, half: 1 }] },
   folder: { name: 'folder', label: 'name', fields: () => [{ k: 'name', label: 'Folder name', req: 1, len: 60 }] },
   note: { name: 'note', label: 'text', fields: () => [{ k: 'text', label: 'Note', type: 'textarea', req: 1, rows: 10 }, { k: 'folder', label: 'Folder', type: 'select', opts: { '': 'Unsorted', ...Object.fromEntries(folders().map(f => [f.id, f.name])) } }, { k: 'pin', label: 'Pin to the top', type: 'toggle' }] },
-  tx: { name: 'entry', label: 'desc', fields: () => [{ k: 'type', label: 'Type', type: 'select', opts: { out: 'Expense', in: 'Income' }, half: 1 }, { k: 'amount', label: 'Amount in kr.', type: 'money', req: 1, half: 1 }, { k: 'desc', label: 'Description' }, { k: 'cat', label: 'Category', half: 1 }, { k: 'date', label: 'Date', type: 'date', req: 1, half: 1 }] }
+  tx: { name: 'entry', label: 'desc', fields: () => [{ k: 'type', label: 'Type', type: 'select', opts: { out: 'Expense', in: 'Income' }, half: 1 }, { k: 'amount', label: 'Amount in kr.', type: 'money', req: 1, half: 1 }, { k: 'desc', label: 'Description' }, { k: 'cat', label: 'Category', type: 'cat', half: 1 }, { k: 'date', label: 'Date', type: 'date', req: 1, half: 1 }] }
 };
 const stamp = () => ymd() + 'T' + hm();
 /* A sent application gets a sent date and a follow-up a week later, if you did not set them. */
@@ -2921,7 +3085,7 @@ const idOf = el => el.closest('[data-id]')?.dataset.id;
 const ACT = {
   go: el => go(el.dataset.p),
   more: el => menu(el, '', [...Object.entries(PAGES).filter(([k]) => !MAIN4.includes(k)).map(([k, p]) => ({ icon: k, text: p.n, do: () => go(k) })), { icon: 'palette', text: 'Appearance', do: lookDialog }, { icon: 'gear', text: 'Settings', do: settings }]),
-  settings: () => settings(), quick: () => quick(), look: () => lookDialog(), cats: () => settings(true), sync: () => syncDialog(), 'qf-refresh': async () => { await qfLoad(true); toast(qfError ? 'Could not refresh right now' : 'Updated from QuestFit', { ms: 3000 }); },
+  settings: () => settings(), quick: () => quick(), look: () => lookDialog(), cats: () => settings(true), sync: () => syncDialog(), 'qf-water': el => qfWater(+el.dataset.ml), 'qf-refresh': async () => { await qfLoad(true); toast(qfError ? 'Could not refresh right now' : 'Updated from QuestFit', { ms: 3000 }); },
   brief: () => commit(() => setSetting('brief', { on: !setting('brief', { on: true }).on })),
   cards: () => cardsDialog(),
   new: el => { const k = el.dataset.kind, t = ymd();
@@ -2941,14 +3105,14 @@ const ACT = {
   'show-done': () => { ui.showDone = !ui.showDone; saveUi(); render(); },
   week: el => { const n = +el.dataset.n; weekStart = n ? addDays(weekStart, n) : monday(ymd()); render(); gLoad(); },
   'g-connect': () => gConnect(), 'g-cal': () => gcalDialog(),
-  'sp-toggle': () => { const on = SPD.state?.is_playing; spPlayer?.activateElement?.(); spOptimist({ is_playing: !on }); spCmd(on ? 'pause' : 'play'); },
+  'sp-toggle': () => { const on = SPD.state?.is_playing; spPlayer?.activateElement?.(); SPD.hold = { playing: !on, at: Date.now() }; spOptimist({ is_playing: !on }); spCmd(on ? 'pause' : 'play'); },
   'sp-prev': () => spCmd('previous'), 'sp-next': () => spCmd('next'),
   'sp-shuffle': () => { const v = !SPD.state.shuffle_state; spOptimist({ shuffle_state: v }); spCmd('shuffle', v); },
   'sp-repeat': () => { const v = { off: 'context', context: 'track', track: 'off' }[SPD.state.repeat_state] || 'context'; spOptimist({ repeat_state: v }); spCmd('repeat', v); },
   'sp-device': el => {
     const d = spDeviceList()[+el.dataset.i]; if (!d) return;
     const was = SPD.state, onSonos = !!spWhere().sonos;
-    SPD.pick = 'spotify'; SPD.seq++;
+    SPD.pick = 'spotify'; SPD.stick = null; SPD.seq++;
     if (d.is_active && !onSonos && !was?.sonos) return spPaint();
     if (was?.sonos) { SPD.state = undefined; SPD.asked = 0; }
     // Spotify is there already: just show it
@@ -2959,7 +3123,7 @@ const ACT = {
   'sp-here': () => spHere(), 'sp-play': el => spPlay(el), 'sp-menu': () => spMenu(),
   'sp-type': el => { SPD.type = el.dataset.v; SPD.results = null; SPD.next = 0; $$('[data-act=sp-type]').forEach(b => b.setAttribute('aria-pressed', b === el)); spPaint(); spSearch(); },
   'sp-more': () => spSearch(true), 'sp-more-lists': () => spGuard(spLists),
-  'so-connect': () => soConnect(), 'so-favs': () => soFavs(), 'so-start': el => soStart(+el.dataset.i), 'so-speaker': el => { SPD.pick = ui.sonos = el.dataset.v; saveUi(); SPD.seq++; SPD.asked = 0; SPD.results = null; spPaint(); spRefresh(); },
+  'so-connect': () => soConnect(), 'so-favs': () => soFavs(), 'so-start': el => soStart(+el.dataset.i), 'so-speaker': el => soChoose(el.dataset.v),
   'sp-queue': el => spAdd(+el.dataset.i),
   'sp-clear': () => { spForget(); spPaint(); },
   'sp-connect': () => spConnect().catch(e => toast(spProblem(e))), 'sp-client': () => spClientForm(),
@@ -2977,6 +3141,7 @@ const ACT = {
   'tx-type': el => { const v = el.dataset.v, f = el.closest('form'); ui.drafts['tx-type'] = v; saveUi();   // no redraw, so a chosen date stays
     $$('[data-act=tx-type]', f).forEach(b => b.setAttribute('aria-pressed', b === el));
     $('#tx-desc').placeholder = v === 'in' ? 'From what? For example salary' : 'On what? For example groceries';
+    const cat = $('#tx-cat'); cat.innerHTML = catChoices(v, cat.value); $('#tx-newcat').hidden = cat.value !== '+'; ui.drafts['tx-cat'] = cat.value; saveUi();
     $('.btn.pri', f).innerHTML = ic('plus') + (v === 'in' ? 'Add income' : 'Add expense'); },
   balance: () => { const cur = month === ymd().slice(0, 7), so = net(monthTx(month).filter(x => !cur || x.date <= ymd())), s = startBalance(month);
     form({ title: cur ? 'What do you have right now?' : `What did you have at the end of ${mName(month)}?`, values: { a: s == null ? null : s + so }, fields: [{ k: 'a', label: 'Amount in kr.', type: 'money', req: 1, neg: 1 }], onSave: v => commit(() => setSetting('bal-' + month, { start: v.a - so })) }); }
@@ -3009,11 +3174,14 @@ document.addEventListener('submit', e => {
   if (f === 'sp-search') { if (spWhere().sonos) { SPD.filter = val('sp-q'); spPaint(); } else { SPD.q = val('sp-q'); SPD.results = null; SPD.next = 0; spPaint(); spSearch(); } }
   if (f === 'tx') { const er = m => { const x = $('#tx-err'); x.textContent = m; x.hidden = false; }, a = parseMoney(val('tx-amount')), d = val('tx-date'), type = ui.drafts['tx-type'] || 'out';
     if (!a || a < 0) { $('#tx-amount').focus(); return er('Write the amount as a number, for example 249,50.'); } if (!isDay(d)) return er('Choose a date.');
-    const v = { type, amount: a, desc: val('tx-desc'), cat: val('tx-cat'), date: d, created: new Date().toISOString() }; clear('tx-amount', 'tx-desc', 'tx-cat'); month = d.slice(0, 7); commit(() => put('tx', v)); $('#tx-amount')?.focus(); }
+    const cat = chosenCat(type, $('#tx-cat').value, val('tx-newcat'));
+    if ($('#tx-cat').value === '+' && !cat) { $('#tx-newcat').focus(); return er('Name the new category.'); }
+    const v = { type, amount: a, desc: val('tx-desc'), cat, date: d, created: new Date().toISOString() }; clear('tx-amount', 'tx-desc', 'tx-cat', 'tx-newcat'); month = d.slice(0, 7); commit(() => put('tx', v)); $('#tx-amount')?.focus(); }
 });
 document.addEventListener('input', e => {
   const t = e.target;
   if ('keep' in t.dataset) { ui.drafts[t.id] = t.value; saveUi(); }
+  if (t.dataset.cat) { const box = document.getElementById(t.dataset.cat); box.hidden = t.value !== '+'; if (!box.hidden) setTimeout(() => box.focus()); }   // the dropdown takes the focus back first
   if (t.id === 'n-search') { search = t.value; $('#note-list').innerHTML = noteList(); }
   if (t.id === 't-label') { timer.label = t.value; timer.ref = null; saveTimer(); }   // your own words: no longer about that block
 });
@@ -3445,7 +3613,7 @@ let sig = '', today = ymd();
 const signature = () => ymd() + overdue().map(o => o.id).join() + (eventsOn(ymd()).find(e => !e.done && !e.info && eventEnd(e) > new Date())?.id || '') + (z => z ? 'z' + z.late + Math.floor((z.until - Date.now()) / 60000) : '')(qfZone());
 setInterval(tick, 500);
 setInterval(() => {   // a new day, or something just became overdue
-  if (!session || D || sizing || menuEl || $('dialog') || document.activeElement?.matches?.('input,textarea,select')) return;
+  if (!session || D || sizing || menuEl || $('dialog') || document.activeElement?.matches?.('input,textarea,select,option')) return;
   if (sig === signature()) return;
   const t = ymd(); if (t !== today) { if (weekStart === monday(today)) weekStart = monday(t); if (month === today.slice(0, 7)) month = t.slice(0, 7); today = t; }
   render();

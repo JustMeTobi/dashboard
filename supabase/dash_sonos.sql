@@ -9,3 +9,6 @@ create table public.dash_sonos (
 alter table public.dash_sonos enable row level security;
 revoke all on public.dash_sonos from anon, authenticated;
 grant select, update on public.dash_sonos to service_role;
+
+-- The short-lived pass is kept too, so the login is not renewed every time the function restarts.
+alter table public.dash_sonos add column if not exists access_token text, add column if not exists access_until timestamptz;

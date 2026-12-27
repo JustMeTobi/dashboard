@@ -85,6 +85,12 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - A place picked by hand (`SPD.pick`) counts until the music starts or moves somewhere else, or you leave the page while that speaker has nothing loaded.
 - "Up next" hides when there is nothing it could show (`spFit`), so there is no empty box.
 
+## Heart, Recently played and Focus music
+- They need `user-library-read`, `user-library-modify` and `user-read-recently-played` (`SP_LIBRARY`). A login without them (`spFull`) keeps working, and the "Recently played" box offers to sign in again.
+- Liked Songs goes through `/me/library` with song addresses (`spotify:track:…`), 40 at most; the old `/me/tracks` calls are gone for this app. Recently played has no podcasts.
+- Songs cannot be started on a Sonos speaker, so there the list is for reading and hearting only. A song Sonos started itself gets a heart only when Sonos hands over a Spotify song ID (`dash-sonos` passes on nothing else).
+- The Timer card's Music switch (`set-focus.music`, off from the start) plays what was on when the timer runs and pauses it when the timer stops. `timerMusic` looks first; it never chooses music itself.
+
 ## Sonos
 - Spotify refuses every command for a Sonos speaker ("Restricted device"). So when the music is on one, the Now playing buttons go to Sonos (`spCmd`), and Sonos says whether it plays, the position, volume, shuffle and repeat (`soOver`). Song and cover still come from Spotify.
 - The speaker stays on screen (`SPD.stick`) through pauses and lost answers until Spotify plays elsewhere or you pick another place. One bad answer must never change what is shown. Choosing a speaker Spotify can also reach moves the music there (`soChoose`).

@@ -137,7 +137,8 @@ const ACTIONS: Record<string, (user: string, login: Login, b: any) => Promise<un
       sonos(user, login, at + "/groupVolume").catch(() => null),        // the rest still works without the volume
       sonos(user, login, at + "/playbackMetadata").catch(() => null)]);   // the song, for music Spotify knows nothing about
     const t = m?.currentItem?.track;
-    return { title: String(t?.name || m?.streamInfo || m?.container?.name || ""), artist: String(t?.artist?.name || ""), duration: Number(t?.durationMillis) || 0,
+    const id = /spotify(?::|%3a)track(?::|%3a)([A-Za-z0-9]{22})/i.exec(String(t?.id?.objectId || ""));   // only a Spotify song ID is passed on, for the heart
+    return { uri: id ? "spotify:track:" + id[1] : "", title: String(t?.name || m?.streamInfo || m?.container?.name || ""), artist: String(t?.artist?.name || ""), duration: Number(t?.durationMillis) || 0,
       state: String(p.playbackState || ""), position: Number.isFinite(p.positionMillis) ? p.positionMillis : null, shuffle: !!p.playModes?.shuffle,
       repeat: p.playModes?.repeatOne ? "track" : p.playModes?.repeat ? "context" : "off", volume: Number.isFinite(v?.volume) ? v.volume : null, fixed: !!v?.fixed };
   },

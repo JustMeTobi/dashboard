@@ -531,6 +531,14 @@ input[type=range]:disabled{cursor:default;opacity:.5}
 .sp-play{width:54px;height:54px;border-radius:50%;padding:0}
 .sp-play svg.i{width:22px;height:22px}
 .sp-vol{display:flex;align-items:center;gap:10px;color:var(--ink-2)}
+.sp-heart{color:var(--ink-3)}
+.sp-heart[aria-pressed=true]{color:var(--accent)}
+.sp-heart[aria-pressed=true] svg.i{fill:currentColor}
+.sp-go{position:relative;display:grid;flex:none;padding:0;border:0;background:none;border-radius:4px}
+.sp-go i{position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);opacity:0;transition:opacity .16s}
+.sp-go i svg.i{width:11px;height:11px}
+.sp-go:hover i,.sp-go:focus-visible i{opacity:1}
+@media (hover:none){.sp-go i{opacity:.95}}
 .places{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .place{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--glass-2);font-weight:600;font-size:13px}
 .place:hover{background:var(--glass-3)}
@@ -565,6 +573,12 @@ input[type=range]:disabled{cursor:default;opacity:.5}
 .fav b,.fav small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fav small{font-size:12px;color:var(--ink-3)}
 .sp-songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));column-gap:18px;align-content:start}
+/* beside the music box, "Recently played" takes that box's height and scrolls inside it */
+@media (min-width:1281px){
+  .grid:not(.pack)>[data-id=sp-recent]>.card-b{position:relative;min-height:360px}
+  .grid:not(.pack)>[data-id=sp-recent] #sp-recent{position:absolute;inset:0}
+  .grid:not(.pack)>[data-id=sp-recent] .sp-songs{max-height:100%}
+}
 
 /* ---------- QuestFit ---------- */
 .qf-bar{margin-top:12px;font-size:14px}
@@ -631,7 +645,7 @@ body.sizing .card{transition:none}
   .brief:not(.slim){grid-template-columns:1fr 1fr;gap:18px 26px}
   /* a half-wide card that would be alone on its row (upright screen) takes the whole row */
   .grid:has(>[data-id=tasks]+[data-id=prog]+[data-id=log])>[data-id=log]:not(.sized),
-  .grid>[data-id=sp-now]:not(.sized)+[data-id=sp-up]:not(.sized){grid-column:1/-1}
+  .grid>[data-id=sp-now]:not(.sized)+[data-id=sp-up]:not(.sized),.grid>[data-id=sp-recent]:not(.sized){grid-column:1/-1}
 }
 @media (max-width:1060px){
   .week{grid-template-columns:1fr}
@@ -892,7 +906,7 @@ const P = {
   moon: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
   screen: '<rect x="3.500" y="4.500" width="17" height="12" rx="2.500"/><path d="M9 20h6M12 16.500V20"/>',
   search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4 4"/>',
-  speaker: '<rect x="6" y="3.500" width="12" height="17" rx="3"/><circle cx="12" cy="14.500" r="3.200"/><path d="M12 7.500h.01" stroke-width="2.800"/>',
+  heart: '<path d="M12 19.500s-7.500-4.500-7.500-10a4.200 4.200 0 0 1 7.500-2.600 4.200 4.200 0 0 1 7.500 2.600c0 5.500-7.500 10-7.500 10z"/>', speaker: '<rect x="6" y="3.500" width="12" height="17" rx="3"/><circle cx="12" cy="14.500" r="3.200"/><path d="M12 7.500h.01" stroke-width="2.800"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2.800"/><path d="M11 18h2"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -1449,6 +1463,12 @@ function focusCard() {
     <input id="t-label" placeholder="What are you working on? (optional)" aria-label="What are you working on" maxlength="120" value="${esc(timer.label)}">
     <div class="ctl"><div class="seg" role="group" aria-label="Length">${[...new Set([15, 25, 45, timer.mins])].sort((a, b) => a - b).map(m => `<button data-act="t-len" data-m="${m}" aria-pressed="${timer.mins === m}">${m} min</button>`).join('')}</div><button class="btn sm" data-act="t-custom">Other length</button></div></div>`;
 }
+/* Sound when a session ends and, with Spotify on this device, music while it runs */
+function timerSwitches() {
+  const set = setting('focus', { sound: true, music: false });
+  const one = (name, act, on, label) => `<span class="small muted">${name}</span><button class="switch" role="switch" aria-checked="${on}" data-act="${act}" data-k="${act}" aria-label="${label}"></button>`;
+  return one('Sound', 'sound', set.sound, 'Sound when a session ends') + (spOn() ? one('Music', 't-music', set.music, 'Music while the timer runs') : '');
+}
 function sessionsCard() {
   const l = all('session').filter(s => s.date === ymd()).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   return `<div class="big">${l.length} <small>${l.length === 1 ? 'session' : 'sessions'}, ${l.reduce((s, x) => s + x.minutes, 0)} min</small></div>
@@ -1883,11 +1903,15 @@ function qfCards() {
    Spotify's login for pages without a server (PKCE): no secret key exists. The client ID is not secret and is
    kept as a synced setting, so it is not in this file. The login itself stays on this device, in "dash.spotify".
    Spotify ends every login after 6 months. A new refresh key replaces the old one, so only one tab may renew at a time. */
-const SP_SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative streaming';
+const SP_LIBRARY = ['user-library-read', 'user-library-modify', 'user-read-recently-played'];   // the heart and "Recently played"
+const SP_SCOPES = ['user-read-playback-state', 'user-modify-playback-state', 'user-read-currently-playing', 'playlist-read-private', 'playlist-read-collaborative', 'streaming', ...SP_LIBRARY].join(' ');
 let sp = readJson(S.spotify);
 const spUser = () => session?.user || '';
 const spMine = () => sp && sp.user === spUser() ? sp : null;
 const spOn = () => !!spMine()?.refresh;
+/* a login from before the heart came has fewer rights, and works as before until you sign in once more */
+const spFull = () => SP_LIBRARY.every(x => (spMine()?.scope || '').split(' ').includes(x));
+const isSong = uri => /^spotify:track:[A-Za-z0-9]+$/.test(uri || '');
 const spClient = () => setting('spotify', { client: '' }).client;
 const spErr = (code, message) => Object.assign(new Error(message), { code });
 const spSave = v => { sp = v; if (v) writeJson(S.spotify, v); else localStorage.removeItem(S.spotify); };
@@ -1931,7 +1955,7 @@ async function spReturn(q) {
   try {
     const d = await spTokenCall({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: gPage(), client_id: a.client, code_verifier: a.verifier });
     if (a.user !== spUser()) return;
-    spSave({ user: a.user, client: a.client, access: d.access_token, refresh: d.refresh_token, expires: Date.now() + d.expires_in * 1000, at: Date.now() });
+    spSave({ user: a.user, client: a.client, access: d.access_token, refresh: d.refresh_token, expires: Date.now() + d.expires_in * 1000, at: Date.now(), scope: d.scope || SP_SCOPES });
     toast('Spotify is connected on this device', { ms: 4000 }); render();
   } catch (e) { toast(e.code === 'reconnect' ? 'Spotify did not accept the login. Connect once more.' : spProblem(e), { ms: 12000 }); }
 }
@@ -2063,7 +2087,7 @@ async function soOver(s) {
     if ((picked || soPlaying(r)) && ui.sonos !== g.id) { ui.sonos = g.id; saveUi(); }   // the speaker used last
     SPD.stick = { id: g.id, name: g.name };
     const base = known ? was : !r.title && prev && r.state !== 'PLAYBACK_STATE_IDLE' ? prev
-      : { own: true, item: r.title ? { type: 'track', name: r.title, artists: r.artist ? [{ name: r.artist }] : [], duration_ms: r.duration } : null, device: { name: g.name, type: 'Speaker', is_restricted: true, is_active: true } };
+      : { own: true, item: r.title ? { type: 'track', uri: r.uri, name: r.title, artists: r.artist ? [{ name: r.artist }] : [], duration_ms: r.duration } : null, device: { name: g.name, type: 'Speaker', is_restricted: true, is_active: true } };
     return { ...base, sonos: g.id, is_playing: soPlaying(r), progress_ms: r.position ?? base.progress_ms ?? 0, shuffle_state: r.shuffle, repeat_state: r.repeat,
       device: { ...base.device, volume_percent: r.volume, supports_volume: r.volume != null && !r.fixed } };
   } catch (e) {
@@ -2160,6 +2184,21 @@ function spCmd(command, value) {
   const [method, path, key] = { play: ['PUT', 'play'], pause: ['PUT', 'pause'], next: ['POST', 'next'], previous: ['POST', 'previous'], seek: ['PUT', 'seek', 'position_ms'], volume: ['PUT', 'volume', 'volume_percent'], shuffle: ['PUT', 'shuffle', 'state'], repeat: ['PUT', 'repeat', 'state'] }[command];
   return spDo(method, '/me/player/' + path, key ? { [key]: value } : {});
 }
+/* The Focus switch "Music": the music goes on with the timer and stops with it. It looks first, so it acts on how things are now. */
+let tmTurn = 0;
+async function timerMusic(run) {
+  if (!spOn() || !setting('focus', { music: false }).music) return;
+  const turn = ++tmTurn;
+  if (run) spPlayer?.activateElement?.();   // while your press still counts, for "Play in this window"
+  spFresh();
+  for (let i = 0; SPD.busy && i < 50; i++) await new Promise(r => setTimeout(r, 100));
+  await spRefresh();
+  const s = SPD.state;
+  if (turn !== tmTurn || !!s?.is_playing === run) return;   // pressed again meanwhile, or it is already so
+  if (run && !s?.item) return toast('No music to continue. Start something on the Spotify page first.');
+  SPD.hold = { playing: run, at: Date.now() }; spOptimist({ is_playing: run });
+  await spCmd(run ? 'play' : 'pause');
+}
 /* why the buttons are off on a closed speaker, and what helps */
 function soHint(d) {
   const say = t => `<p class="muted small">${t}</p>`, off = esc(spShut(d));
@@ -2171,7 +2210,7 @@ function soHint(d) {
 
 /* What the page knows right now. Nothing of it is saved. */
 let SPD, spFor = '';
-const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, pick: null, stick: null, fails: 0, misses: 0, differs: '', hold: null, heard: undefined, looked: 0, queue: null, queueFor: '', queueAt: 0, filter: '', results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
+const spReset = () => { SPD = { state: undefined, at: 0, devices: null, lists: null, more: false, pick: null, stick: null, fails: 0, misses: 0, differs: '', hold: null, heard: undefined, looked: 0, queue: null, queueFor: '', queueAt: 0, recent: null, recentFor: null, recentAt: 0, recentFailed: false, likes: new Map(), liking: new Set(), liked: new Map(), filter: '', results: null, q: '', type: 'track', next: 0, busy: false, error: '', drag: '', asked: 0, seq: 0, devAt: 0 }; };
 spReset();
 soReset();
 /* a search belongs to where and when it was typed: leaving the page or the place forgets it */
@@ -2219,7 +2258,7 @@ function spSongHtml() {
   const vol = d && d.supports_volume !== false && !shut && d.volume_percent != null;
   return `<div class="sp-now">${spArt(images, 'big')}<div class="sp-main">
     <p class="sp-title">${s.is_playing ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}${spLink(it, esc(it.name))}</p><p class="muted">${esc(spBy(it))}</p>
-    <p class="muted small">On ${esc(d?.name || 'your device')}${s.sonos ? ', controlled through Sonos' : ''} · from ${s.own ? 'Sonos' : 'Spotify'}</p></div></div>
+    <p class="muted small">On ${esc(d?.name || 'your device')}${s.sonos ? ', controlled through Sonos' : ''} · from ${s.own ? 'Sonos' : 'Spotify'}</p></div>${spHeart(it.uri, it.name, 'heart')}</div>
     <input type="range" class="sp-seek" id="sp-seek" data-k="seek" min="0" max="${it.duration_ms || 0}" step="1000" value="0" aria-label="Position in the song" ${no.seeking || shut || !it.duration_ms ? 'disabled' : ''}>
     <div class="row sp-times"><span id="sp-pos">0:00</span><span>${spTime(it.duration_ms || 0)}</span></div>
     <div class="sp-ctl">${spBtn('sp-shuffle', 'shuffle', 'Shuffle', `aria-pressed="${!!s.shuffle_state}" ${shut || no.toggling_shuffle ? 'disabled' : ''}`)}
@@ -2228,6 +2267,12 @@ function spSongHtml() {
       ${spBtn('sp-next', 'skipnext', 'Next', shut || no.skipping_next ? 'disabled' : '')}
       ${spBtn('sp-repeat', 'repeat', { off: 'Repeat is off', context: 'Repeating the list', track: 'Repeating this song' }[s.repeat_state] || 'Repeat', `aria-pressed="${s.repeat_state !== 'off'}" ${shut ? 'disabled' : ''}`)}${s.repeat_state === 'track' ? '<small class="muted">1</small>' : ''}</div>
     ${shut ? soHint(d) : vol ? `<label class="sp-vol">${ic('volume')}<span class="sr">Volume</span><input type="range" id="sp-vol" data-k="vol" min="0" max="100" value="${d.volume_percent}"></label>` : `<p class="muted small">The volume of ${esc(d?.name || 'this device')} can only be changed on the device itself.</p>`}`;
+}
+/* the heart: in Liked Songs or not. Nothing is drawn until Spotify has said which. */
+function spHeart(uri, name, key) {
+  const on = SPD.likes.get(uri); if (on === undefined) return '';
+  const label = on ? 'Remove from Liked Songs' : 'Save to Liked Songs';
+  return `<button class="ib sp-heart" data-act="sp-heart" data-uri="${esc(uri)}" data-name="${esc(name)}" data-k="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}: ${esc(name)}">${ic('heart')}</button>`;
 }
 const spNowHtml = () => `<div id="sp-dev">${spPlacesHtml()}</div>${SPD.error ? `<p class="err" role="alert">${esc(SPD.error)}</p>` : ''}${SPD.state === undefined && SPD.error ? '' : spSongHtml()}`;
 /* what comes after this song */
@@ -2273,15 +2318,29 @@ const spMusicHtml = () => spWhere().sonos ? `<div id="so-fav">${soFavHtml()}</di
 const spFind = () => spWhere().sonos ? 'Search your Sonos favourites' : 'Search Spotify';
 function spTitles() {
   const w = spWhere(), at = w.sonos?.name || (SPD.state?.item && SPD.state.device?.name);
-  return { 'sp-now': 'Now playing' + (at ? ` · ${at}` : ''), 'sp-up': 'Up next', 'sp-music': w.sonos ? `Your music on ${w.sonos.name}` : 'Your music on Spotify' };
+  return { 'sp-now': 'Now playing' + (at ? ` · ${at}` : ''), 'sp-up': 'Up next', 'sp-music': w.sonos ? `Your music on ${w.sonos.name}` : 'Your music on Spotify', 'sp-recent': 'Recently played' };
+}
+const spWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : ymd(d) === ymd() ? hm(d) : shortDate(ymd(d)); };
+function spPlayedHtml() {
+  if (!spFull()) return '<p class="muted small">Sign in to Spotify once more to see what you have played, and to save songs with the heart.</p><div class="row" style="margin-top:10px"><button class="btn sm pri" data-act="sp-connect" data-k="sp-again">Sign in again</button></div>';
+  const l = SPD.recent;
+  if (!l) return empty(SPD.recentFailed ? 'This could not be fetched. It tries again shortly.' : 'Getting what you played…');
+  if (!l.length) return empty('Nothing played yet.');
+  const speaker = !!spWhere().sonos;   // a Sonos speaker cannot be told to play a song
+  return `<div class="sp-songs scroll">${l.map((x, i) => {
+    const art = spArt(x.album?.images);
+    const go = speaker ? art : `<button class="sp-go" data-act="sp-recent" data-uri="${esc(x.uri)}" data-k="go${i}" title="Play" aria-label="Play ${esc(x.name)}">${art}<i>${ic('play')}</i></button>`;
+    return `<div class="li sp-row">${go}<span class="main"><b>${spLink(x, esc(x.name))}</b><small>${esc([spBy(x), spWhen(x.played)].filter(Boolean).join(' · '))}</small></span>${spHeart(x.uri, x.name, 'h' + i)}</div>`;
+  }).join('')}</div>`;
 }
 function spPlayerCards() {
   const t = spTitles();
   return [
     card('sp-now', t['sp-now'], 's8', () => `<div id="sp-now">${spNowHtml()}</div>`, () => `<button class="ib quiet" data-act="sp-menu" title="Spotify settings" aria-label="Spotify settings">${ic('gear')}</button>`),
     card('sp-up', t['sp-up'], 's4', () => `<div id="sp-up">${spUpHtml()}</div>`),
-    card('sp-music', t['sp-music'], 'full', () => `<form class="quick" data-form="sp-search"><input id="sp-q" data-keep type="search" placeholder="${spFind()}" aria-label="${spFind()}" maxlength="200" autocomplete="off"><button class="btn pri">Search</button></form>
-      <div id="sp-types">${spTypesHtml()}</div><div id="sp-music">${spMusicHtml()}</div>`)];
+    card('sp-music', t['sp-music'], 's8', () => `<form class="quick" data-form="sp-search"><input id="sp-q" data-keep type="search" placeholder="${spFind()}" aria-label="${spFind()}" maxlength="200" autocomplete="off"><button class="btn pri">Search</button></form>
+      <div id="sp-types">${spTypesHtml()}</div><div id="sp-music">${spMusicHtml()}</div>`),
+    card('sp-recent', t['sp-recent'], 's4', () => `<div id="sp-recent">${spPlayedHtml()}</div>`)];
 }
 
 /* change only the part that differs, so a focused button stays focused */
@@ -2293,7 +2352,7 @@ function spPaint() {
   }
   for (const [id, title] of Object.entries(spTitles())) { const t = $(`#page .card[data-id="${id}"] h2`); if (t && t.textContent !== title) t.textContent = title; }
   const box = $('#sp-q'); if (box) { box.placeholder = spFind(); box.setAttribute('aria-label', spFind()); }
-  for (const [id, make] of [['sp-now', spNowHtml], ['sp-up', spUpHtml], ['sp-types', spTypesHtml], ['sp-music', spMusicHtml]]) {
+  for (const [id, make] of [['sp-now', spNowHtml], ['sp-up', spUpHtml], ['sp-types', spTypesHtml], ['sp-music', spMusicHtml], ['sp-recent', spPlayedHtml]]) {
     const el = $(`#page div#${id}`); if (!el) continue;
     const html = make(); if (el._h === html || (id === 'sp-now' && SPD.drag)) continue;
     const a = el.contains(document.activeElement) ? document.activeElement.dataset.k : '', top = $('.scroll', el)?.scrollTop;
@@ -2337,11 +2396,52 @@ async function spRefresh() {
     SPD.state = s; SPD.at = Date.now();
     const song = s?.item && !s.own ? s.item.uri || s.item.name : '';
     if (page === 'spotify' && (song !== SPD.queueFor || (song && Date.now() - SPD.queueAt > 30000))) { if (song !== SPD.queueFor) SPD.queue = song ? null : []; SPD.queueFor = song; if (song) spQueue(); }
+    // what was just played, and which of the songs are saved
+    if (page === 'spotify' && spFull()) {
+      if (song !== SPD.recentFor || Date.now() - SPD.recentAt > 60000) { SPD.recentFor = song; spRecent(); }
+      else if (isSong(s?.item?.uri) && !SPD.likes.has(s.item.uri)) spLikes([s.item.uri]);
+    }
     const playingOn = s?.device ? s.device.id || s.device.name : '';
     if (page === 'spotify' && (!SPD.devices || Date.now() - SPD.devAt > 20000 || playingOn !== SPD.playingOn)) { SPD.playingOn = playingOn; await spDevices(); }
     spPaint();
   }, true);
   data.busy = false;
+}
+async function spRecent() {
+  const data = SPD; data.recentAt = Date.now();
+  try {
+    const r = await spApi('/me/player/recently-played', { query: { limit: 40 } });
+    if (data !== SPD) return;
+    const seen = new Set();   // a song played twice is listed once, where it was played last
+    data.recent = (r?.items || []).filter(x => isSong(x?.track?.uri) && !seen.has(x.track.uri) && seen.add(x.track.uri)).map(x => ({ ...x.track, played: x.played_at })).slice(0, 30);
+    data.recentFailed = false; spPaint();
+    await spLikes([data.state?.item?.uri, ...data.recent.map(x => x.uri)]);
+  } catch { if (data === SPD && !data.recent) { data.recentFailed = true; spPaint(); } }
+}
+/* which of these songs are in Liked Songs. Spotify takes 40 at a time. */
+async function spLikes(uris) {
+  const data = SPD, ask = [...new Set(uris)].filter(isSong).slice(0, 40), asked = Date.now(); if (!ask.length) return;
+  try {
+    const r = await spApi('/me/library/contains', { query: { uris: ask.join(',') } });
+    if (data !== SPD || !Array.isArray(r)) return;
+    // a heart you pressed meanwhile is newer than this answer
+    ask.forEach((uri, i) => { if (!data.liking.has(uri) && !(data.liked.get(uri) >= asked)) data.likes.set(uri, !!r[i]); });
+    spPaint();
+  } catch {}   // the hearts are left out until the next look
+}
+async function spLike(uri, name, on) {
+  const data = SPD; if (!isSong(uri) || data.liking.has(uri)) return;
+  data.liking.add(uri); data.likes.set(uri, on); spPaint();
+  const done = await spGuard(() => spApi('/me/library', { method: on ? 'PUT' : 'DELETE', query: { uris: uri } }));
+  data.liking.delete(uri); data.liked.set(uri, Date.now());
+  if (!done) { data.likes.set(uri, !on); return spPaint(); }
+  toast(`${on ? 'Saved to' : 'Removed from'} Liked Songs: ${short(name)}`, on ? { ms: 3000 } : { undo: () => spLike(uri, name, true) });
+}
+/* a song from "Recently played", and on down the list */
+function spPlayRecent(uri) {
+  const l = SPD.recent || [], i = l.findIndex(x => x.uri === uri); if (i < 0) return;
+  const on = spWhere().device; if (on?.is_restricted) return toast(spShut(on) + ' Pick another device under Now playing first.');
+  spPlayer?.activateElement?.(); spDo('PUT', '/me/player/play', {}, { uris: l.slice(i).map(x => x.uri) });
 }
 async function spDevices() { const data = SPD, r = await spApi('/me/player/devices'); if (data === SPD) { SPD.devices = r?.devices || []; SPD.devAt = Date.now(); } }
 async function spLists() {
@@ -2385,7 +2485,7 @@ async function spDo(method, path, query = {}, body) {
     catch (e) {
       if (e.code !== 'device') throw e;
       await spDevices(); const free = SPD.devices.filter(d => d.id && !d.is_restricted), one = free.find(d => d.id === spHereId) || (free.length === 1 ? free[0] : null);
-      if (!one) { spPaint(); throw spErr('device', free.length ? 'Pick a device under "Play on" first.' : e.message); }
+      if (!one) { spPaint(); throw spErr('device', free.length ? 'Pick a device under Now playing first.' : e.message); }
       await run(one.id);
     }
   });
@@ -2480,7 +2580,7 @@ const PAGES = {
     card('int', 'Interviews coming up', 's4', interviewsCard), card('fol', 'Follow-ups', 's4', followCard),
     card('board', 'Pipeline', 'full', () => board('job', JSTAT, jobHtml, { saved: 'Jobs you want to apply for', applied: 'Sent applications', interview: 'Interviews', offer: 'Offers', closed: 'Rejected or dropped' }, 'five'), () => add('job', 'Job'))] },
   focus: { t: 'Focus Timer', n: 'Focus', cards: () => [
-    card('timer', 'Timer', 's7', focusCard, () => `<span class="small muted">Sound</span><button class="switch" role="switch" aria-checked="${setting('focus', { sound: true }).sound}" data-act="sound" aria-label="Sound when a session ends"></button>`),
+    card('timer', 'Timer', 's7', focusCard, timerSwitches),
     card('today', 'Today', 's5', sessionsCard, () => add('session', 'Session')), card('fweek', 'Focus minutes this week', 'full', focusWeekCard)] },
   notes: { t: 'Quick Notes', n: 'Notes', cards: () => [
     card('quick', 'New note', 'full', quickNote), card('fold', 'Folders', 's3', foldersCard, () => add('folder', 'Folder')),
@@ -3107,6 +3207,7 @@ const ACT = {
   'g-connect': () => gConnect(), 'g-cal': () => gcalDialog(),
   'sp-toggle': () => { const on = SPD.state?.is_playing; spPlayer?.activateElement?.(); SPD.hold = { playing: !on, at: Date.now() }; spOptimist({ is_playing: !on }); spCmd(on ? 'pause' : 'play'); },
   'sp-prev': () => spCmd('previous'), 'sp-next': () => spCmd('next'),
+  'sp-heart': el => spLike(el.dataset.uri, el.dataset.name, el.getAttribute('aria-pressed') !== 'true'), 'sp-recent': el => spPlayRecent(el.dataset.uri),
   'sp-shuffle': () => { const v = !SPD.state.shuffle_state; spOptimist({ shuffle_state: v }); spCmd('shuffle', v); },
   'sp-repeat': () => { const v = { off: 'context', context: 'track', track: 'off' }[SPD.state.repeat_state] || 'context'; spOptimist({ repeat_state: v }); spCmd('repeat', v); },
   'sp-device': el => {
@@ -3133,9 +3234,13 @@ const ACT = {
   followed: el => followedUp(idOf(el), el.getBoundingClientRect()),
   folder: el => { ui.folder = idOf(el); search = ''; saveUi(); render(); },
   sound: () => commit(() => setSetting('focus', { sound: !setting('focus', { sound: true }).sound })),
+  't-music': () => {
+    const on = !setting('focus', { music: false }).music; commit(() => setSetting('focus', { music: on }));
+    if (on) { toast('The music now starts and stops with the timer', { ms: 3000 }); if (timer.endAt) timerMusic(true); }
+  },
   't-len': el => setLen(+el.dataset.m),
   't-custom': () => form({ title: 'Session length', values: { m: timer.mins }, fields: [{ k: 'm', label: 'Minutes', type: 'number', min: 1, max: 180 }], onSave: v => setLen(v.m) }),
-  't-start': () => startTimer(), 't-pause': () => { timer.left = left(); timer.endAt = null; saveTimer(); drawTimer(); }, 't-reset': el => resetTimer(!!el.closest('#pbar')),
+  't-start': () => startTimer(), 't-pause': () => { timer.left = left(); timer.endAt = null; saveTimer(); drawTimer(); timerMusic(false); }, 't-reset': el => resetTimer(!!el.closest('#pbar')),
   'focus-on': el => startOn(el.dataset.kind, idOf(el)), 'ask-yes': el => answerAsk(true, el.getBoundingClientRect()), 'ask-no': () => answerAsk(false),
   month: el => { const n = +el.dataset.n; month = n ? addMonths(month, n) : ymd().slice(0, 7); render(); },
   'tx-type': el => { const v = el.dataset.v, f = el.closest('form'); ui.drafts['tx-type'] = v; saveUi();   // no redraw, so a chosen date stays
@@ -3422,15 +3527,16 @@ let timer = load(K.timer, { mins: 25, endAt: null, left: null, label: '' });
 const saveTimer = () => { try { localStorage.setItem(K.timer, JSON.stringify(timer)); } catch {} };
 const total = () => timer.mins * 60000, left = () => timer.endAt ? Math.max(0, timer.endAt - Date.now()) : timer.left ?? total();
 let audio = null;
-function startTimer() { try { audio = audio || new AudioContext(); audio.resume(); } catch {} timer.endAt = Date.now() + left(); timer.left = null; saveTimer(); drawTimer(); }
-function setLen(m) { const go = () => { timer.mins = m; timer.endAt = timer.left = null; saveTimer(); render(); }; if (timer.endAt || timer.left != null) { const old = { ...timer }; go(); toast('Timer reset to ' + m + ' minutes', { undo: () => { timer = old; saveTimer(); render(); } }); } else go(); }
+function startTimer() { try { audio = audio || new AudioContext(); audio.resume(); } catch {} timer.endAt = Date.now() + left(); timer.left = null; saveTimer(); drawTimer(); timerMusic(true); }
+function setLen(m) { const go = () => { timer.mins = m; timer.endAt = timer.left = null; saveTimer(); render(); }; if (timer.endAt || timer.left != null) { const old = { ...timer }; go(); if (old.endAt) timerMusic(false); toast('Timer reset to ' + m + ' minutes', { undo: () => { timer = old; saveTimer(); render(); if (old.endAt) timerMusic(true); } }); } else go(); }
 function beep() { if (!audio || !setting('focus', { sound: true }).sound) return; [0, .22, .44].forEach((t, i) => { const o = audio.createOscillator(), g = audio.createGain(), s = audio.currentTime + t; o.frequency.value = [523, 659, 784][i]; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.18, s + .02); g.gain.exponentialRampToValueAtTime(.001, s + .5); o.connect(g).connect(audio.destination); o.start(s); o.stop(s + .55); }); }
 function tick() {
   if (!session) return;   // a session that ends meanwhile is counted after the next login
   if (timer.endAt && Date.now() >= timer.endAt) {
     const end = new Date(timer.endAt), id = 'focus-' + timer.endAt, m = timer.mins, label = timer.label;   // same id in every tab, so it is never counted twice
     timer.endAt = timer.left = null; askAfter(end, m); saveTimer(); beep();
-    if (!items.has(id)) { commit(() => put('session', { date: ymd(end), at: hm(end), minutes: m, label }, id)); toast(`${m} minutes done${label ? ': ' + short(label) : ''}`); const r = ($('#t-ring') || $('#nav-focus'))?.getBoundingClientRect(); if (r?.width) burst(r); } else render();
+    if (!items.has(id)) { if (Date.now() - end < 90000) timerMusic(false);   // not for a session that ran out while the dashboard was closed
+      commit(() => put('session', { date: ymd(end), at: hm(end), minutes: m, label }, id)); toast(`${m} minutes done${label ? ': ' + short(label) : ''}`); const r = ($('#t-ring') || $('#nav-focus'))?.getBoundingClientRect(); if (r?.width) burst(r); } else render();
   }
   if (timer.endAt) drawTimer();
 }
@@ -3465,7 +3571,7 @@ function startOn(t, id) {
   Object.assign(timer, { ref: { t, id, title: timedName(d) }, label: timedName(d), endAt: null, left: null, ask: null });
   startTimer();
   const input = $('#t-label'); if (input) input.value = timer.label;
-  toast(`${timer.mins} minutes for "${short(d.title)}"`, old ? { undo: () => { timer = old; saveTimer(); render(); } } : { ms: 3000 });
+  toast(`${timer.mins} minutes for "${short(d.title)}"`, old ? { undo: () => { timer = old; saveTimer(); render(); if (!old.endAt) timerMusic(false); } } : { ms: 3000 });
 }
 /* the time is up: remember to ask whether the block or task is done. The question waits until it is answered. */
 function askAfter(end, mins) {
@@ -3488,6 +3594,7 @@ function resetTimer(undoable) {
   timer.ref = timer.left = timer.endAt = null; saveTimer();
   const input = $('#t-label'); if (input) input.value = timer.label;
   drawTimer();
+  if (old.endAt) timerMusic(false);
   if (undoable) toast('Timer reset', { undo: () => { timer = old; saveTimer(); render(); } });
 }
 

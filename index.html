@@ -419,6 +419,20 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;align-items:start}
 .note p{-webkit-line-clamp:7;white-space:pre-wrap}
 .nq .att{grid-column:1/-1}
+/* a list of things on a note, and all of them together in "My things" */
+.got{display:grid;gap:7px;margin-top:9px}
+.got li{display:flex;align-items:flex-start;gap:9px;font-size:14px;line-height:1.35;min-width:0}
+.got li>span{min-width:0;overflow-wrap:anywhere;padding-top:1px}
+.got .check{width:20px;height:20px}
+.got .has>span{color:var(--ink-2);text-decoration:line-through}
+.things{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.things ul{max-height:320px;overflow:auto;margin-top:6px}
+.things .label b{color:var(--ink);margin-left:6px}
+.lrows{display:grid;gap:7px}
+.lrow{display:flex;align-items:center;gap:11px;padding-left:4px}
+.lrow input{flex:1;min-width:0}
+.lrow .check[aria-pressed=true]+input{color:var(--ink-2)}
+.ladd{justify-self:start}
 /* photos and text files on a note */
 .att{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
 .att .one{position:relative;display:flex;min-width:0;max-width:100%}
@@ -704,6 +718,7 @@ body.sizing .card{transition:none}
   .board{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:minmax(0,1fr)!important}
   .zone{min-height:54px}.zone:empty::after{min-height:50px}
   .nq{grid-template-columns:1fr}
+  .things{grid-template-columns:minmax(0,1fr)}
   .fields{gap:12px}
   dialog form,dialog .dlg{padding:19px 17px}
   #toasts{bottom:calc(88px + env(safe-area-inset-bottom))}
@@ -1598,13 +1613,51 @@ const noteFolder = n => (n.folder && get(n.folder) ? n.folder : '');
 function quickNote() {
   return `<form class="nq" data-form="note" data-files><textarea id="q-note" data-keep maxlength="20000" placeholder="Write an idea. The first line becomes the title." aria-label="New note"></textarea>
     <select id="q-folder" aria-label="Folder"><option value="">Unsorted</option>${folders().map(f => `<option value="${esc(f.id)}" ${ui.folder === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>
-    <button class="btn pri" title="Ctrl + Enter also saves">${ic('plus')}Save note</button><div class="att" id="q-att">${attHtml(ui.noteFiles)}</div></form>`;
+    <button class="btn pri" title="Ctrl + Enter also saves">${ic('plus')}Save note</button><div class="att" id="q-att">${attHtml(ui.noteFiles, 0, true)}</div></form>`;
 }
+/* A note can hold a list of things: { id, t, got }, where got is the day it was received, or empty while it is on the way. */
+const noteTitle = n => n.text.split('\n')[0];
+const gotCheck = x => `<button type="button" class="check" data-act="got" data-i="${esc(x.id)}" aria-pressed="${!!x.got}" aria-label="${esc(x.t)}: ${x.got ? 'received' : 'on the way'}">${ic('check')}</button>`;
+const things = () => all('note').flatMap(n => (n.list || []).map((x, i) => ({ ...x, i, note: n.id, from: noteTitle(n), made: n.created || '' })));
+function thingsCard() {
+  const l = things(), way = l.filter(x => !x.got).sort((a, b) => b.made.localeCompare(a.made) || a.i - b.i), got = l.filter(x => x.got).sort((a, b) => b.got.localeCompare(a.got) || b.made.localeCompare(a.made) || a.i - b.i);
+  const col = (name, rows, none) => `<div><div class="label">${name}<b>${rows.length}</b></div>${rows.length ? `<ul class="list scroll" tabindex="0" aria-label="${name}">${rows.map(x => `<li class="li" data-id="${esc(x.id)}" data-note="${esc(x.note)}">${gotCheck(x)}<button type="button" class="main" data-act="thing" title="Open the note"><b>${esc(x.t)}</b><small>${esc(x.from)}${isDay(x.got) ? ' · received ' + shortDate(x.got) : ''}</small></button></li>`).join('')}</ul>` : `<p class="muted small" style="margin-top:8px">${none}</p>`}</div>`;
+  return `<div class="things">${col('On the way', way, 'Nothing on the way.')}${col('Received', got, 'Tick a thing when you get it.')}</div>`;
+}
+/* on the note itself: what is still missing first, eight at most */
+function noteThings(n) {
+  const l = n.list || []; if (!l.length) return '';
+  const rows = [...l.filter(x => !x.got), ...l.filter(x => x.got)];
+  return `<ul class="got" data-note="${esc(n.id)}">${rows.slice(0, 8).map(x => `<li class="${x.got ? 'has' : ''}">${gotCheck(x)}<span>${esc(x.t)}</span></li>`).join('')}${rows.length > 8 ? `<li class="muted small">and ${rows.length - 8} more</li>` : ''}</ul>`;
+}
+/* the list in the note's window */
+const lrow = (x = {}) => `<div class="lrow" data-i="${esc(x.id || uid())}" data-got="${esc(x.got || '')}"><button type="button" class="check" data-lgot aria-pressed="${!!x.got}" aria-label="Received" title="Received">${ic('check')}</button><input maxlength="200" value="${esc(x.t || '')}" placeholder="For example: running shoes" aria-label="Thing" autocomplete="off"><button type="button" class="ib" data-ldel title="Remove" aria-label="Remove this thing">${ic('x')}</button></div>`;
+const readRows = d => $$('.lrow', d).map(el => ({ id: el.dataset.i, t: $('input', el).value.trim(), got: el.dataset.got })).filter(x => x.t);
+function addRow(box, after, x) {
+  const t = document.createElement('div'); t.innerHTML = lrow(x); const el = t.firstChild;
+  if (after) after.after(el); else box.append(el); $('input', el).focus(); box.closest('dialog').dirty = true; return el;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-lgot],[data-ldel],[data-ladd]'), d = b?.closest('dialog'); if (!d) return; d.dirty = true;
+  if ('ladd' in b.dataset) { const box = $('.lrows', d), last = box.lastElementChild; if (last && !$('input', last).value.trim()) $('input', last).focus(); else addRow(box); return; }
+  const row = b.closest('.lrow');
+  if ('ldel' in b.dataset) { row.remove(); $('[data-ladd]', d).focus(); return; }
+  row.dataset.got = row.dataset.got ? '' : ymd(); b.setAttribute('aria-pressed', !!row.dataset.got);
+});
+document.addEventListener('keydown', e => {   // Enter goes on to the next thing instead of saving
+  const row = e.target.closest?.('.lrow'); if (!row || !e.target.matches('input') || e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.isComposing) return;
+  e.preventDefault(); if (e.target.value.trim()) addRow(row.parentElement, row);
+});
+document.addEventListener('paste', e => {   // several lines become several things
+  const row = e.target.closest?.('.lrow'), l = row && (e.clipboardData?.getData('text/plain') || '').split(/\r?\n/).map(x => x.replace(/^\s*(?:[-*•]|\[.?\])\s+/, '').trim().slice(0, 200)).filter(Boolean); if (!row || l.length < 2) return;
+  e.preventDefault(); let at = row; const first = $('input', row); if (!first.value.trim()) first.value = l.shift();
+  for (const t of l) at = addRow(row.parentElement, at, { t });
+});
 /* the row of chosen files with its button, under a new note and in the note's window */
 const picHtml = (f, more = '') => `<button type="button" class="pic" data-see="${esc(f.id)}" title="${esc(f.name)}" aria-label="Open the photo ${esc(f.name)}"><img data-file="${esc(f.id)}" alt="">${more}</button>`;
 const txtHtml = f => `<button type="button" class="txt" data-see="${esc(f.id)}" title="${esc(f.name)}" aria-label="Open the text file ${esc(f.name)}">${ic('notes')}<span>${esc(f.name)}</span></button>`;
-const attHtml = (l = [], busy = 0) => l.map(f => `<div class="one">${f.type === 'txt' ? txtHtml(f) : picHtml(f)}<button type="button" class="ib" data-unfile="${esc(f.id)}" title="Remove" aria-label="Remove ${esc(f.name)}">${ic('x')}</button></div>`).join('')
-  + `<button type="button" class="btn sm" data-addfile>${ic('clip')}Add photo or .txt</button>${busy ? '<small>Adding…</small>' : ''}`;
+const attHtml = (l = [], busy = 0, quick = false) => l.map(f => `<div class="one">${f.type === 'txt' ? txtHtml(f) : picHtml(f)}<button type="button" class="ib" data-unfile="${esc(f.id)}" title="Remove" aria-label="Remove ${esc(f.name)}">${ic('x')}</button></div>`).join('')
+  + `<button type="button" class="btn sm" data-addfile>${ic('clip')}Add photo or .txt</button>${quick ? `<button type="button" class="btn sm" data-act="new-list">${ic('check')}Make a list</button>` : ''}${busy ? '<small>Adding…</small>' : ''}`;
 const fileTitle = l => l.length === 1 ? (l[0].type === 'txt' ? l[0].name.replace(/\.txt$/i, '') || 'Text file' : 'Photo') : plural(l.length, l.every(f => f.type !== 'txt') ? 'photo' : 'file');
 const FILES_EACH = 12;
 /* where files go: the note's open window, or the new note on the page */
@@ -1613,7 +1666,7 @@ function attHome(el) {
   if (d) return d._files ? { get: () => d._files, set: l => { d._files = l; d.dirty = true; }, at: d, box: () => $('.att', d) } : null;
   return page === 'notes' && el?.closest?.('[data-files]') ? { get: () => ui.noteFiles || [], set: l => { ui.noteFiles = l; saveUi(); }, at: ui, box: () => $('#q-att') } : null;
 }
-function attDraw(h) { const b = h.box(); if (b) { b.innerHTML = attHtml(h.get(), attBusy.get(h.at)); fillFiles(); } }
+function attDraw(h) { const b = h.box(); if (b) { b.innerHTML = attHtml(h.get(), attBusy.get(h.at), h.at === ui); fillFiles(); } }
 const attBusy = new Map();   // still being made smaller, per place
 async function addFiles(h, list) {
   const user = session?.user; let bad = '';
@@ -1691,10 +1744,10 @@ function foldersCard() {
 function noteList() {
   const q = search.trim().toLowerCase();
   let l = all('note').sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.created || '').localeCompare(a.created || ''));
-  if (q) l = l.filter(n => (n.text + ' ' + (n.files || []).map(f => f.name).join(' ')).toLowerCase().includes(q)); else if (ui.folder !== 'all') l = l.filter(n => ui.folder === 'none' ? !noteFolder(n) : n.folder === ui.folder);
+  if (q) l = l.filter(n => (n.text + ' ' + [...(n.files || []).map(f => f.name), ...(n.list || []).map(x => x.t)].join(' ')).toLowerCase().includes(q)); else if (ui.folder !== 'all') l = l.filter(n => ui.folder === 'none' ? !noteFolder(n) : n.folder === ui.folder);
   if (!l.length) return empty(q ? 'No notes match your search.' : 'No notes here yet.');
   return `<div class="notes">${l.map(n => { const i = n.text.indexOf('\n'), title = i < 0 ? n.text : n.text.slice(0, i), rest = i < 0 ? '' : n.text.slice(i + 1).trim(), f = noteFolder(n), pics = (n.files || []).filter(x => x.type !== 'txt'), txts = (n.files || []).filter(x => x.type === 'txt');
-    return `<article class="item note" data-id="${esc(n.id)}" data-drag="note"><button class="open" data-act="edit" data-kind="note" data-dragok><b class="t">${esc(title)}</b>${rest ? `<p>${esc(rest)}</p>` : ''}</button>${pics.length ? `<div class="pics">${pics.slice(0, 4).map((x, i) => picHtml(x, i === 3 && pics.length > 4 ? `<b>+${pics.length - 3}</b>` : '')).join('')}</div>` : ''}${txts.length ? `<div class="txts">${txts.map(txtHtml).join('')}</div>` : ''}<div class="tags">${n.pin ? `<span class="tag go">${ic('pin')}Pinned</span>` : ''}${f && (q || ui.folder === 'all') ? `<span class="tag">${esc(get(f).data.name)}</span>` : ''}</div>${tools('note', title, true)}</article>`; }).join('')}</div>`;
+    return `<article class="item note" data-id="${esc(n.id)}" data-drag="note"><button class="open" data-act="edit" data-kind="note" data-dragok><b class="t">${esc(title)}</b>${rest ? `<p>${esc(rest)}</p>` : ''}</button>${noteThings(n)}${pics.length ? `<div class="pics">${pics.slice(0, 4).map((x, i) => picHtml(x, i === 3 && pics.length > 4 ? `<b>+${pics.length - 3}</b>` : '')).join('')}</div>` : ''}${txts.length ? `<div class="txts">${txts.map(txtHtml).join('')}</div>` : ''}<div class="tags">${n.pin ? `<span class="tag go">${ic('pin')}Pinned</span>` : ''}${n.list?.length ? `<span class="tag">${n.list.filter(x => x.got).length} of ${n.list.length} received</span>` : ''}${f && (q || ui.folder === 'all') ? `<span class="tag">${esc(get(f).data.name)}</span>` : ''}</div>${tools('note', title, true)}</article>`; }).join('')}</div>`;
 }
 
 /* ---------- 8. Finance ---------- */
@@ -2780,7 +2833,7 @@ const PAGES = {
     card('timer', 'Timer', 's7', focusCard, timerSwitches),
     card('today', 'Today', 's5', sessionsCard, () => add('session', 'Session')), card('fweek', 'Focus minutes this week', 'full', focusWeekCard)] },
   notes: { t: 'Quick Notes', n: 'Notes', cards: () => [
-    card('quick', 'New note', 'full', quickNote), card('fold', 'Folders', 's3', foldersCard, () => add('folder', 'Folder')),
+    card('quick', 'New note', 'full', quickNote), ...(things().length ? [card('things', 'My things', 'full', thingsCard)] : []), card('fold', 'Folders', 's3', foldersCard, () => add('folder', 'Folder')),
     card('list', 'Notes', 's9', () => `<div id="note-list">${noteList()}</div>`, () => `<input id="n-search" type="search" placeholder="Search all notes" aria-label="Search all notes" style="flex:1 1 120px;width:auto;min-width:0;max-width:260px" value="${esc(search)}">`)] },
   spotify: { t: 'Spotify', n: 'Spotify', cards: () => spCards() },
   finance: { t: 'Finance', n: 'Finance', sub: () => `<span class="row" style="gap:4px"><button class="ib" data-act="month" data-n="-1" aria-label="Previous month">${ic('left')}</button><b style="min-width:138px;text-align:center">${mName(month)}</b><button class="ib" data-act="month" data-n="1" aria-label="Next month">${ic('right')}</button>${month !== ymd().slice(0, 7) ? '<button class="btn sm" data-act="month" data-n="0">This month</button>' : ''}</span>`, cards: () => [
@@ -3066,6 +3119,7 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
   const html = f => { const v = values[f.k] ?? f.def ?? '', id = 'f-' + f.k, req = f.req ? 'required' : '';
     if (f.type === 'toggle') return `<div class="f tog"><span id="${id}-l">${f.label}</span><button type="button" class="switch" role="switch" id="${id}" aria-checked="${!!v}" aria-labelledby="${id}-l" data-toggle></button></div>`;
     if (f.type === 'pick') return `<div class="f"><span class="fl" id="${id}-l">${f.label}</span><div class="pick" role="radiogroup" id="${id}" data-v="${v}" aria-labelledby="${id}-l">${f.opts.map((o, i) => `<button type="button" role="radio" aria-checked="${v === i + 1}" data-pick="${i + 1}">${f.icon(i + 1)}${o}</button>`).join('')}</div></div>`;
+    if (f.type === 'list') return `<div class="f"><span class="fl">${f.label}</span><div class="lrows">${(values[f.k] || []).map(lrow).join('')}</div><button type="button" class="btn sm ladd" data-ladd>${ic('plus')}Add thing</button></div>`;
     if (f.type === 'files') return `<div class="f"><span class="fl">${f.label}</span><div class="att">${attHtml(values[f.k])}</div></div>`;
     if (f.type === 'cat') return `<div class="f ${f.half ? 'half' : ''}"><label class="fq"><span>${f.label}</span><select id="${id}" data-cat="${id}-new">${catChoices(values.type, v)}</select></label><input id="${id}-new" maxlength="40" placeholder="Name of the new category" aria-label="Name of the new category" hidden></div>`;
     const inp = f.type === 'textarea' ? `<textarea id="${id}" maxlength="20000" ${req} placeholder="${esc(f.ph || '')}" ${f.rows ? `rows="${f.rows}"` : ''}>${esc(v)}</textarea>`
@@ -3090,6 +3144,7 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
     e.preventDefault(); const out = {}, go = $('.btn.pri', F); if (go.disabled) return;
     if (attBusy.has(d)) return err('Still adding a file. Try again in a moment.');
     for (const f of fields) { const el = $('#f-' + f.k, d); let v;
+      if (f.type === 'list') { out[f.k] = readRows(d); continue; }
       if (f.type === 'files') { out[f.k] = d._files; continue; }
       if (f.type === 'toggle') v = el.getAttribute('aria-checked') === 'true';
       else if (f.type === 'pick') { v = +el.dataset.v || 0; if (!v) return err(`Choose ${f.label.toLowerCase()}.`); }
@@ -3162,8 +3217,8 @@ const FORM = {
     check: v => v.link && !safeUrl(v.link) ? 'The link does not look like a web address.' : '', fix: (v, old) => jobDates({ ...v, quiet: !v.followup && !!old.quiet }) },
   session: { name: 'session', label: 'label', fields: () => [{ k: 'label', label: 'What you worked on' }, { k: 'minutes', label: 'Minutes', type: 'number', min: 1, max: 600, half: 1 }, { k: 'date', label: 'Day', type: 'date', req: 1, half: 1 }] },
   folder: { name: 'folder', label: 'name', fields: () => [{ k: 'name', label: 'Folder name', req: 1, len: 60 }] },
-  note: { name: 'note', label: 'text', fields: () => [{ k: 'text', label: 'Note', type: 'textarea', rows: 10 }, { k: 'files', label: 'Photos and text files', type: 'files' }, { k: 'folder', label: 'Folder', type: 'select', opts: { '': 'Unsorted', ...Object.fromEntries(folders().map(f => [f.id, f.name])) } }, { k: 'pin', label: 'Pin to the top', type: 'toggle' }],
-    check: v => v.text || v.files.length ? '' : 'Write something, or add a photo or text file.', fix: v => ({ ...v, text: v.text || fileTitle(v.files) }) },
+  note: { name: 'note', label: 'text', fields: () => [{ k: 'text', label: 'Note', type: 'textarea', rows: 6, ph: 'The first line becomes the title.' }, { k: 'list', label: 'List of things (tick what you have received)', type: 'list' }, { k: 'files', label: 'Photos and text files', type: 'files' }, { k: 'folder', label: 'Folder', type: 'select', opts: { '': 'Unsorted', ...Object.fromEntries(folders().map(f => [f.id, f.name])) } }, { k: 'pin', label: 'Pin to the top', type: 'toggle' }],
+    check: v => v.text || v.files.length || v.list.length ? '' : 'Write something, or add a list, photo or text file.', fix: v => ({ ...v, text: v.text || (v.list.length || !v.files.length ? 'My list' : fileTitle(v.files)) }) },
   tx: { name: 'entry', label: 'desc', fields: () => [{ k: 'type', label: 'Type', type: 'select', opts: { out: 'Expense', in: 'Income' }, half: 1 }, { k: 'amount', label: 'Amount in kr.', type: 'money', req: 1, half: 1 }, { k: 'desc', label: 'Description' }, { k: 'cat', label: 'Category', type: 'cat', half: 1 }, { k: 'date', label: 'Date', type: 'date', req: 1, half: 1 }] }
 };
 const stamp = () => ymd() + 'T' + hm();
@@ -3171,7 +3226,7 @@ const stamp = () => ymd() + 'T' + hm();
 function jobDates(v) { if (v.status === 'applied') { if (!v.applied) v.applied = ymd(); if (!v.followup && !v.quiet) v.followup = addDays(v.applied, 7); } return v; }
 const short = s => { s = String(s || '').split('\n')[0]; return s.length > 40 ? s.slice(0, 39) + '…' : s; };
 
-function newItem(kind, def = {}) {
+function newItem(kind, def = {}, done) {
   const f = FORM[kind], fields = f.fields(), cals = kind === 'event' && gOn() ? (gMine().calendars || []).filter(c => c.write) : [];
   if (cals.length) {   // where the new block goes
     const last = gChoice().to, first = last === '' ? '' : (cals.find(c => c.id === last) || cals.find(c => c.main) || cals[0]).id;
@@ -3182,7 +3237,7 @@ function newItem(kind, def = {}) {
     if (cals.length) { const { where, ...rest } = v; v = rest;
       if (where) return gCreate(v, where).then(bad => { if (!bad && !weekDays().includes(v.date)) { weekStart = monday(v.date); render(); gLoad(); } return bad; });
       commit(() => setSetting('gcal', { to: '' })); }
-    commit(() => put(kind, { ...v, order: nextOrder(kind), created: new Date().toISOString() }));
+    done?.(); commit(() => put(kind, { ...v, order: nextOrder(kind), created: new Date().toISOString() }));
     if (kind === 'event' && !weekDays().includes(v.date)) { weekStart = monday(v.date); render(); }
   } });
 }
@@ -3319,7 +3374,7 @@ function findThings(q) {
   for (const t of all('task')) look1(t.done ? 6 : 1, 'check', t.title, t.done ? 'Task, done' : 'Task' + (isDay(t.due) ? ', due ' + relDay(t.due) : ''), '', () => editItem('task', t.id));
   for (const p of all('project')) look1(2, 'projects', p.name, 'Project, ' + PSTAT[p.status].toLowerCase(), p.next + ' ' + p.notes, () => editItem('project', p.id));
   for (const j of all('job')) look1(2, 'jobs', j.company, 'Job, ' + JSTAT[j.status].toLowerCase(), j.role + ' ' + j.contact, () => editItem('job', j.id));
-  for (const n of all('note')) look1(3, 'notes', n.text, 'Note', '', () => editItem('note', n.id));
+  for (const n of all('note')) look1(3, 'notes', n.text, 'Note', (n.list || []).map(x => x.t).join(' '), () => editItem('note', n.id));
   for (const e of events()) if (!e.cont && !e.info) look1(4, 'week', e.title, 'Block, ' + relDay(e.date), '', () => editItem('event', e.id));
   return out.sort((a, b) => a.rank - b.rank).slice(0, 6);
 }
@@ -3394,6 +3449,13 @@ const ACT = {
   new: el => { const k = el.dataset.kind, t = ymd();
     newItem(k, k === 'event' ? { date: el.dataset.date || (weekDays().includes(t) ? t : weekStart) } : k === 'session' ? { date: t, minutes: 25 } : k === 'project' ? { status: el.dataset.status || 'active' } : k === 'job' ? { status: el.dataset.status || 'saved' } : {}); },
   edit: el => editItem(el.dataset.kind, idOf(el)),
+  thing: el => editItem('note', el.closest('[data-note]').dataset.note),
+  got: el => { const id = el.closest('[data-note]').dataset.note, n = get(id)?.data, x = n?.list?.find(y => y.id === el.dataset.i); if (!x) return;
+    if (!x.got) burst(el.getBoundingClientRect());
+    commit(() => patch(id, { list: n.list.map(y => y === x ? { ...y, got: y.got ? '' : ymd() } : y) }), `"${short(x.t)}" ${x.got ? 'is on the way again' : 'received'}`); },
+  'new-list': () => { if (attBusy.has(ui)) return toast('Still adding a file. Try again in a moment.', { ms: 3000 });
+    newItem('note', { text: $('#q-note').value.trim(), files: ui.noteFiles || [], folder: $('#q-folder').value, list: [{}] }, () => { delete ui.drafts['q-note']; ui.noteFiles = []; saveUi(); $('#q-note').value = ''; });
+    if ($('#q-note').value.trim() && matchMedia('(hover:hover)').matches) $('dialog .lrow input')?.focus(); },
   del: el => delItem(el.dataset.kind, idOf(el)),
   move: el => { const k = el.dataset.kind, id = idOf(el), d = id.startsWith('g:') ? gFind(id) : get(id).data;
     const opts = k === 'event' ? weekDays().filter(x => x !== d.date).map(x => [x, fmt(x, { weekday: 'long', day: 'numeric' })]) : k === 'note' ? [['', 'Unsorted'], ...folders().map(f => [f.id, f.name])].filter(o => o[0] !== noteFolder(d)) : Object.entries(k === 'project' ? PSTAT : JSTAT).filter(o => o[0] !== d.status);

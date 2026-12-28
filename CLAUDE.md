@@ -110,6 +110,10 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - `fileSweep` empties unused files once a day, after a week, and asks the account which notes exist, never only the device.
 - Backups hold the files too.
 
+## Lists of things on notes
+- For things the owner is getting or has got. A note can have `list`: `{ id, t, got }`, `got` = the day it was received, empty while it is on the way.
+- "My things" on the Notes page (`thingsCard`) gathers every list; it is only there when a list exists. A tick there or on the note changes the note itself.
+
 ## Money and dropdowns
 - Categories are `MONEY_CATS` plus the ones already used; `+` in the dropdown means a new one, typed in the field below it. "Where the money went" sums the month's expenses.
 - Dropdowns are styled with `appearance: base-select`. A browser without it keeps its own list. Never redraw while an option has focus.

@@ -418,6 +418,32 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .fli:hover .tools,.fli:focus-within .tools{opacity:1}
 .notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;align-items:start}
 .note p{-webkit-line-clamp:7;white-space:pre-wrap}
+.nq .att{grid-column:1/-1}
+/* photos and text files on a note */
+.att{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.att .one{position:relative;display:flex;min-width:0;max-width:100%}
+.att .one>.ib{position:absolute;right:-6px;top:-6px;width:26px;height:26px;background:rgba(0,0,0,.72);color:#fff}   /* over a photo, so the same in every theme */
+.att .one>.ib:hover{background:#000;color:#fff}
+.att .pic{width:76px;height:76px}
+.att .txt{padding-right:26px}
+.att small{color:var(--ink-2);font-size:12.5px}
+.att.over,.nq.over textarea{outline:2px dashed var(--accent);outline-offset:3px;border-radius:var(--r-s)}
+.pic{display:block;border-radius:calc(var(--r-s) * 1.1);overflow:hidden;background:var(--well);border:1px solid var(--line);padding:0}
+.pic img{display:block;width:100%;height:100%;object-fit:cover}
+.pic img:not([src]){visibility:hidden}
+.txt{display:inline-flex;align-items:center;gap:7px;min-height:34px;max-width:100%;padding:0 11px;border-radius:99px;background:var(--glass-3);border:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:600;min-width:0}
+.txt svg.i{width:15px;height:15px;flex:none}
+.txt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:9px}
+.pics .pic{position:relative;width:100%;aspect-ratio:1}
+.pics .pic:only-child{grid-column:1/-1;aspect-ratio:4/3}
+.pics .pic b{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font-size:20px}
+.txts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+dialog.view{width:min(1100px,calc(100vw - 24px))}
+.view h2{font-size:18px;overflow-wrap:anywhere}
+.view .show{display:grid;place-items:center;min-height:120px;min-width:0}
+.view .show img{display:block;max-width:100%;max-height:calc(100dvh - 210px);border-radius:var(--r-s)}
+.view .show pre{width:100%;max-height:calc(100dvh - 230px);overflow:auto;margin:0;padding:14px 16px;border-radius:var(--r-s);background:var(--well);border:1px solid var(--line);font-size:14px;line-height:1.55;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* ---------- finance ---------- */
 /* upright screen: the two narrow money boxes would sit alone on their rows */
@@ -856,6 +882,7 @@ body.still *,body.still *::before,body.still *::after,body.still::before,body.st
 <div id="toasts" role="status" aria-live="polite"></div>
 <div class="tip" id="tip"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
+<input type="file" id="addfile" accept="image/*,.txt,text/plain" multiple hidden>
 
 <script>
 'use strict';
@@ -894,6 +921,7 @@ const P = {
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.800"/>',
   left: '<path d="M14.500 5.500L8 12l6.500 6.500"/>', right: '<path d="M9.500 5.500L16 12l-6.500 6.500"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   eyeoff: '<path d="M4 4l16 16M9.900 5.700A9.700 9.700 0 0 1 12 5.500c5 0 8.300 4 9.300 6.500a11.500 11.500 0 0 1-2.700 3.700M6.300 7.500A11.800 11.800 0 0 0 2.700 12c1 2.500 4.300 6.500 9.300 6.500a9.600 9.600 0 0 0 4-.9M10 10.200a2.700 2.700 0 0 0 3.800 3.800"/>',
+  clip: '<path d="M19.500 11.500l-7.700 7.700a4.800 4.800 0 0 1-6.800-6.800l8-8a3.200 3.200 0 0 1 4.500 4.500l-7.900 7.900a1.600 1.600 0 0 1-2.300-2.300l7.200-7.200"/>',
   pin: '<path d="M9 4h6l-.7 6 3.200 3.500h-11L9.700 10zM12 13.500V20"/>',
   folder: '<path d="M3.500 7.500a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2v7.500a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
   play: '<path d="M7.500 5l11 7-11 7z"/>', pause: '<path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/>', reset: '<path d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500M4.500 4v4h4"/>',
@@ -1018,7 +1046,7 @@ let weekStart = monday(ymd()), month = ymd().slice(0, 7), search = '';
    This device always keeps its own copy, so everything also works offline.
    ============================================================ */
 const SB = { url: 'https://dsjlwhpassdlqxpacdyh.supabase.co', key: 'sb_publishable_YrS3wmYQVaSI9owwg3hDig_PT8sE3iK' };
-const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit', google: 'dash.google', gauth: 'dash.gauth', spotify: 'dash.spotify', spauth: 'dash.spauth', soauth: 'dash.soauth' };
+const S = { auth: 'dash.auth', sync: 'dash.sync', dirty: 'dash.dirty', questfit: 'dash.questfit', google: 'dash.google', gauth: 'dash.gauth', spotify: 'dash.spotify', spauth: 'dash.spauth', soauth: 'dash.soauth', files: 'dash.files' };
 const readJson = (k, d = null) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let session = readJson(S.auth), syncState = session ? 'on' : 'off', syncError = '', syncing = false, syncAgain = false, soonT = null;
@@ -1062,7 +1090,7 @@ function stillIn(user) { if (readJson(S.auth)?.user !== user) { session = null; 
 async function pull() {
   const st = readJson(S.sync, {}), since = st.cursor && st.kinds === KINDS.length ? new Date(Date.parse(st.cursor) - 15000).toISOString() : '1970-01-01T00:00:00Z', rows = [], user = session.user;
   for (let offset = 0; ; offset += 500) {
-    const part = await api(`/rest/v1/dash_items?select=id,kind,data,updated_at,deleted_at,server_at&server_at=gt.${encodeURIComponent(since)}&order=server_at.asc,id.asc&limit=500&offset=${offset}`);
+    const part = await api(`/rest/v1/dash_items?select=id,kind,data,updated_at,deleted_at,server_at&kind=neq.file&server_at=gt.${encodeURIComponent(since)}&order=server_at.asc,id.asc&limit=500&offset=${offset}`);
     rows.push(...part); if (part.length < 500) break;
   }
   stillIn(user);
@@ -1095,13 +1123,97 @@ async function sync() {
   if (syncing) { syncAgain = true; return; }
   syncing = true;
   try {
-    const run = async () => { await pull(); await push(); };
+    const run = async () => { await pull(); await push(); await filePush(); await fileSweep().catch(() => {}); };
     await (navigator.locks ? navigator.locks.request('dash-sync', run) : run());   // one tab at a time
     writeJson(S.sync, { ...readJson(S.sync, {}), last: Date.now() });
     setSync('on');
   } catch (e) {
     setSync(!session ? 'off' : e instanceof TypeError ? 'offline' : 'error', e.message);
   } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } qfLoad(); gLoad(); aiPush(); }
+}
+
+/* ---------- photos and text files on notes ----------
+   A note only lists its files: { id, type: 'img' or 'txt', name, w, h }. The content is one row of kind 'file' in the same
+   table, but never an item: it lives in IndexedDB (localStorage is far too small), is fetched when it is first shown,
+   and pull() skips it. S.files holds the ids not yet sent. */
+const FILE_MAX = 185000;   // the table takes 200,000 per row
+const fileMem = new Map();
+let fileDb = null;
+function fileStore(mode, fn) {
+  fileDb ||= new Promise((ok, no) => { const q = indexedDB.open('dash-files', 1); q.onupgradeneeded = () => q.result.createObjectStore('files');
+    q.onsuccess = () => { q.result.onversionchange = () => { q.result.close(); fileDb = null; }; ok(q.result); }; q.onerror = () => no(q.error); });
+  fileDb.catch(() => { fileDb = null; });
+  return fileDb.then(db => new Promise((ok, no) => { const t = db.transaction('files', mode), q = fn(t.objectStore('files')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }));
+}
+const fileClear = () => { fileMem.clear(); return fileStore('readwrite', s => s.clear()).catch(() => {}); };
+const noteFiles = () => new Set(all('note').flatMap(n => (n.files || []).map(f => f.id)));
+/* waiting to be sent, and really on a note: something picked but not saved stays here */
+function filesLeft() { const w = Object.keys(readJson(S.files, {})); if (!w.length) return w; const on = noteFiles(); return w.filter(id => on.has(id)); }
+function fileMark(id, on) { const w = readJson(S.files, {}); if (on) w[id] = Date.now(); else delete w[id]; writeJson(S.files, w); }
+async function fileKeep(id, data) { await fileStore('readwrite', s => s.put(data, id)); fileMem.set(id, data); fileMark(id, true); }
+const fileOk = d => d && (d.type === 'txt' ? typeof d.text === 'string' : /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(d.src || ''));
+/* the content, from memory, this device or the account. Null when it is not there (yet). */
+async function fileGet(id) {
+  if (fileMem.has(id)) return fileMem.get(id);
+  let d = await fileStore('readonly', s => s.get(id)).catch(() => null);
+  if (!fileOk(d)) {
+    if (!session) return null; const user = session.user;
+    d = (await api(`/rest/v1/dash_items?select=data&kind=eq.file&deleted_at=is.null&id=eq.${encodeURIComponent(id)}`))[0]?.data; stillIn(user);
+    if (!fileOk(d)) return null;
+    fileStore('readwrite', s => s.put(d, id)).catch(() => {});
+  }
+  fileMem.set(id, d); return d;
+}
+const fileRows = rows => api('/rest/v1/dash_items?on_conflict=user_id,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: rows });
+async function filePush() {
+  const user = session.user;
+  for (const id of filesLeft()) {
+    const data = fileMem.get(id) || await fileStore('readonly', s => s.get(id));
+    if (data) await fileRows([{ user_id: user, id, kind: 'file', data, updated_at: new Date().toISOString(), deleted_at: null }]);
+    stillIn(user); fileMark(id, false);
+  }
+}
+/* Once a day: empty the files no note uses any more. A deleted note keeps its files for a week, for Undo.
+   Asks the account which notes there are, so a device with damaged data can never throw photos away. */
+async function fileSweep() {
+  const st = readJson(S.sync, {}), user = session.user, week = Date.now() - 7 * 864e5; if (Date.now() - (st.swept || 0) < 864e5) return;
+  const pages = async q => { const out = []; for (;;) { const part = await api(`/rest/v1/dash_items?${q}&order=id.asc&limit=500&offset=${out.length}`); out.push(...part); if (part.length < 500) return out; } };
+  const files = await pages(`select=id&kind=eq.file&deleted_at=is.null&updated_at=lt.${new Date(week).toISOString()}`), used = noteFiles();
+  if (files.length) for (const n of await pages('select=files:data->files,deleted_at&kind=eq.note')) if (!n.deleted_at || Date.parse(n.deleted_at) > week) for (const f of n.files || []) used.add(f.id);
+  stillIn(user);
+  const gone = files.filter(f => !used.has(f.id)), now = new Date().toISOString();
+  if (gone.length) await fileRows(gone.map(f => ({ user_id: user, id: f.id, kind: 'file', data: {}, updated_at: now, deleted_at: now })));
+  stillIn(user);
+  const w = readJson(S.files, {}), old = Object.keys(w).filter(id => w[id] < week && !used.has(id));   // picked here, never saved
+  for (const id of old) fileMark(id, false);
+  for (const id of [...old, ...gone.map(f => f.id)]) { fileMem.delete(id); fileStore('readwrite', s => s.delete(id)).catch(() => {}); }
+  writeJson(S.sync, { ...readJson(S.sync, {}), swept: Date.now() });
+}
+
+/* A chosen file becomes something small enough to keep. Throws a plain sentence when it cannot. */
+async function fileRead(f) {
+  const name = [...(f.name || '')].slice(0, 120).join('').replace(/[\u0000-\u001f]/g, '');
+  if (/^text\//.test(f.type) || /\.txt$/i.test(name)) {
+    const long = `"${name}" is too long. A text file can be about 180 KB.`; if (f.size > FILE_MAX * 2) throw new Error(long);
+    const b = new Uint8Array(await f.arrayBuffer()), read = (c, fatal) => new TextDecoder(c, { fatal }).decode(b); let text;
+    if (b[0] === 0xff && b[1] === 0xfe) text = read('utf-16le'); else if (b[0] === 0xfe && b[1] === 0xff) text = read('utf-16be');
+    else try { text = read('utf-8', true); } catch { text = read('windows-1252'); }   // older Windows files, so æ, ø and å survive
+    text = text.replace(/\u0000/g, '');
+    if (new TextEncoder().encode(JSON.stringify(text)).length > FILE_MAX) throw new Error(long);
+    return { type: 'txt', name: name || 'Text.txt', text };
+  }
+  let pic; try { pic = await createImageBitmap(f); } catch { throw new Error(`"${name || 'That file'}" cannot be opened here. Use a photo (JPG, PNG or WebP) or a .txt file.`); }
+  try {
+    for (let side = 1800; side >= 400; side = Math.round(side * .82)) {
+      const k = Math.min(1, side / Math.max(pic.width, pic.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(pic.width * k)); c.height = Math.max(1, Math.round(pic.height * k));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(pic, 0, 0, c.width, c.height);
+      for (const q of [.85, .72, .6]) {
+        let src = c.toDataURL('image/webp', q); if (!src.startsWith('data:image/webp')) src = c.toDataURL('image/jpeg', q);   // Safari makes no WebP
+        if (src.length <= FILE_MAX) return { type: 'img', name: name || 'Photo', w: c.width, h: c.height, src };
+      }
+    }
+  } finally { pic.close(); }
+  throw new Error(`"${name}" could not be made small enough.`);
 }
 function soon() { clearTimeout(soonT); if (session) soonT = setTimeout(sync, 1200); }
 function redraw() { if (typeof D !== 'undefined' && (D || menuEl || sizing || document.activeElement?.tagName === 'OPTION')) return setTimeout(redraw, 600); render(); }   // never under an open dropdown
@@ -1139,7 +1251,7 @@ function lock() {
       reload(); const owner = readJson(S.sync, {}).owner;
       if (owner && owner !== r.user.id && items.size) {
         if (!replace) { replace = true; b.disabled = false; return err('This browser holds data from another account. Press Sign in again to replace it with this account\'s data.'); }
-        items = new Map(); persist(); localStorage.removeItem(S.dirty);
+        items = new Map(); persist(); localStorage.removeItem(S.dirty); await fileClear();
       }
       keepSession(r); writeJson(S.sync, { owner: r.user.id }); markDirty([...items.keys()]);
       setSync('on'); render(); enter(); await sync();
@@ -1170,14 +1282,15 @@ async function signOut() {
   while (syncing) await new Promise(ok => setTimeout(ok, 100));
   await sync();
   if (!session) return '';   // the login had ended: the lock screen is up
-  if (syncState !== 'on' || unsent().length || saveBroken) return 'Your latest changes could not be sent, so you are still signed in and nothing was removed. Try again when you are online.';
+  if (syncState !== 'on' || unsent().length || filesLeft().length || saveBroken) return 'Your latest changes could not be sent, so you are still signed in and nothing was removed. Try again when you are online.';
   const { access } = session;
   session = null; clearDevice();   // straight after the check, so no change can slip in between
+  await fileClear();
   await endLogin(access); location.reload(); return '';
 }
 function syncDialog() {
   if (!session) return lock();
-  const last = readJson(S.sync, {}).last, n = unsent().length;
+  const last = readJson(S.sync, {}).last, n = unsent().length + filesLeft().length;
   const d = dialog(`<div class="dlg"><h2>Sync</h2><p>Signed in as <b>${esc(session.email)}</b>.</p>
     <p class="muted">${{ on: 'Everything is up to date.', offline: 'No connection. Your changes are kept here and sent later.', error: 'Something went wrong: ' + esc(syncError), off: '' }[syncState]}${n ? ` ${plural(n, 'change')} not sent yet.` : ''}${last ? ` Last synced at ${hm(new Date(last))}.` : ''}</p>
     <p class="muted">Signing out removes your things from this device. They stay in your account.${spOn() ? ' You will need to connect Spotify again on this device.' : ''}</p>
@@ -1483,10 +1596,94 @@ function focusWeekCard() {
 const folders = () => all('folder').sort(byOrder);
 const noteFolder = n => (n.folder && get(n.folder) ? n.folder : '');
 function quickNote() {
-  return `<form class="nq" data-form="note"><textarea id="q-note" data-keep maxlength="20000" placeholder="Write an idea. The first line becomes the title." aria-label="New note"></textarea>
+  return `<form class="nq" data-form="note" data-files><textarea id="q-note" data-keep maxlength="20000" placeholder="Write an idea. The first line becomes the title." aria-label="New note"></textarea>
     <select id="q-folder" aria-label="Folder"><option value="">Unsorted</option>${folders().map(f => `<option value="${esc(f.id)}" ${ui.folder === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>
-    <button class="btn pri" title="Ctrl + Enter also saves">${ic('plus')}Save note</button></form>`;
+    <button class="btn pri" title="Ctrl + Enter also saves">${ic('plus')}Save note</button><div class="att" id="q-att">${attHtml(ui.noteFiles)}</div></form>`;
 }
+/* the row of chosen files with its button, under a new note and in the note's window */
+const picHtml = (f, more = '') => `<button type="button" class="pic" data-see="${esc(f.id)}" title="${esc(f.name)}" aria-label="Open the photo ${esc(f.name)}"><img data-file="${esc(f.id)}" alt="">${more}</button>`;
+const txtHtml = f => `<button type="button" class="txt" data-see="${esc(f.id)}" title="${esc(f.name)}" aria-label="Open the text file ${esc(f.name)}">${ic('notes')}<span>${esc(f.name)}</span></button>`;
+const attHtml = (l = [], busy = 0) => l.map(f => `<div class="one">${f.type === 'txt' ? txtHtml(f) : picHtml(f)}<button type="button" class="ib" data-unfile="${esc(f.id)}" title="Remove" aria-label="Remove ${esc(f.name)}">${ic('x')}</button></div>`).join('')
+  + `<button type="button" class="btn sm" data-addfile>${ic('clip')}Add photo or .txt</button>${busy ? '<small>Adding…</small>' : ''}`;
+const fileTitle = l => l.length === 1 ? (l[0].type === 'txt' ? l[0].name.replace(/\.txt$/i, '') || 'Text file' : 'Photo') : plural(l.length, l.every(f => f.type !== 'txt') ? 'photo' : 'file');
+const FILES_EACH = 12;
+/* where files go: the note's open window, or the new note on the page */
+function attHome(el) {
+  const d = el?.closest?.('dialog');
+  if (d) return d._files ? { get: () => d._files, set: l => { d._files = l; d.dirty = true; }, at: d, box: () => $('.att', d) } : null;
+  return page === 'notes' && el?.closest?.('[data-files]') ? { get: () => ui.noteFiles || [], set: l => { ui.noteFiles = l; saveUi(); }, at: ui, box: () => $('#q-att') } : null;
+}
+function attDraw(h) { const b = h.box(); if (b) { b.innerHTML = attHtml(h.get(), attBusy.get(h.at)); fillFiles(); } }
+const attBusy = new Map();   // still being made smaller, per place
+async function addFiles(h, list) {
+  const user = session?.user; let bad = '';
+  attBusy.set(h.at, (attBusy.get(h.at) || 0) + 1); attDraw(h);
+  for (const f of list) {
+    if (h.get().length >= FILES_EACH) { bad = `A note can hold ${FILES_EACH} files.`; break; }
+    try {
+      const data = await fileRead(f), id = 'file-' + uid(); if (!user || session?.user !== user) return attBusy.delete(h.at);
+      try { await fileKeep(id, data); } catch { throw new Error('This browser could not keep the file. Its storage may be full or blocked.'); }
+      h.set([...h.get(), { id, type: data.type, name: data.name, ...(data.w && { w: data.w, h: data.h }) }]);
+    } catch (e) { bad = e.message; }
+  }
+  const n = attBusy.get(h.at) - 1; if (n > 0) attBusy.set(h.at, n); else attBusy.delete(h.at);
+  attDraw(h); if (bad) toast(bad);
+}
+/* Put the pictures in, each when it comes into view. One that is not there yet is tried again. */
+let fileEyes = null, fileAgain = null;
+function fillFiles() {
+  fileEyes ||= new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { fileEyes.unobserve(x.target); fillOne(x.target); } }, { rootMargin: '300px' });
+  fileEyes.disconnect();
+  for (const el of $$('img[data-file]:not([src])')) { const d = fileMem.get(el.dataset.file); if (d?.src) el.src = d.src; else fileEyes.observe(el); }
+}
+async function fillOne(el) {
+  const d = await fileGet(el.dataset.file).catch(() => null);
+  if (d?.src) { if (el.isConnected) el.src = d.src; } else { clearTimeout(fileAgain); fileAgain = setTimeout(fillFiles, 15000); }
+}
+/* one photo or text, large */
+function viewFile(list, id) {
+  let i = Math.max(0, list.findIndex(f => f.id === id)), data = null;
+  const d = dialog(`<div class="dlg"><h2></h2><div class="show" aria-live="polite"></div><div class="dlg-f"><button class="btn" data-x="get" style="margin-right:auto">${ic('save')}Download</button>${list.length > 1 ? `<button class="btn" data-x="prev" aria-label="Previous">${ic('left')}</button><button class="btn" data-x="next" aria-label="Next">${ic('right')}</button>` : ''}<button class="btn pri" data-x="ok">Close</button></div></div>`);
+  d.classList.add('view');
+  const show = async () => {
+    const f = list[i], box = $('.show', d); data = null; $('h2', d).textContent = f.name; $('[data-x=get]', d).disabled = true; box.innerHTML = '<p class="muted">Getting it…</p>';
+    let r = null, off = false; try { r = await fileGet(f.id); } catch { off = true; }
+    if (list[i] !== f || !d.isConnected) return;
+    if (!r) { box.innerHTML = `<p class="muted">${off ? 'No connection, and this file is not on this device yet.' : 'This file is not in your account yet. The device it was added on may still have to send it.'}</p>`; return; }
+    data = r; $('[data-x=get]', d).disabled = false;
+    if (r.type === 'txt') { box.innerHTML = '<pre tabindex="0"></pre>'; $('pre', box).textContent = r.text; } else { box.innerHTML = '<img>'; const m = $('img', box); m.alt = f.name; m.src = r.src; }
+  };
+  const step = n => { i = (i + n + list.length) % list.length; show(); };
+  d.addEventListener('click', e => { const x = e.target.closest('button')?.dataset.x; if (x === 'ok') d.close(); if (x === 'prev') step(-1); if (x === 'next') step(1); if (x === 'get' && data) saveFile(data); });
+  d.addEventListener('keydown', e => { if (list.length < 2 || e.target.matches('pre')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+  show();
+}
+function saveFile(r) {
+  const img = r.type !== 'txt', kind = img ? r.src.slice(5, r.src.indexOf(';')) : 'text/plain', part = img ? Uint8Array.from(atob(r.src.slice(r.src.indexOf(',') + 1)), c => c.charCodeAt(0)) : r.text;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([part], { type: kind }));
+  a.download = img ? r.name.replace(/\.[a-z0-9]{2,5}$/i, '') + (kind === 'image/webp' ? '.webp' : '.jpg') : r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-see],[data-unfile],[data-addfile]'); if (!b) return;
+  if (b.dataset.see) { const note = b.closest('.note'), l = note ? get(idOf(note))?.data.files : attHome(b)?.get(); if (l?.length) viewFile(l, b.dataset.see); return; }
+  const h = attHome(b); if (!h) return;
+  if (b.dataset.unfile) { h.set(h.get().filter(f => f.id !== b.dataset.unfile)); attDraw(h); }
+  else { attFor = h; $('#addfile').click(); }
+});
+let attFor = null;
+$('#addfile').addEventListener('change', e => { const l = [...e.target.files]; e.target.value = ''; if (attFor && l.length) addFiles(attFor, l); attFor = null; });
+document.addEventListener('paste', e => {
+  const l = [...(e.clipboardData?.files || [])], h = l.length && !e.clipboardData.types.includes('text/plain') && attHome(e.target); if (!h) return;   // copied words (from Word) can carry a picture too
+  e.preventDefault(); addFiles(h, l);
+});
+const withFiles = e => e.dataTransfer?.types.includes('Files');
+const overOff = () => { for (const x of $$('.over')) if (x.matches('.att,.nq')) x.classList.remove('over'); };
+document.addEventListener('dragover', e => {
+  if (!withFiles(e)) return; e.preventDefault();   // never let the browser open the file instead of the dashboard
+  const h = attHome(e.target), b = h?.box(); overOff(); e.dataTransfer.dropEffect = h ? 'copy' : 'none'; if (b) (b.closest('.nq') || b).classList.add('over');
+});
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) overOff(); });
+document.addEventListener('drop', e => { if (!withFiles(e)) return; e.preventDefault(); overOff(); const h = attHome(e.target); if (h) addFiles(h, [...e.dataTransfer.files]); });
 function foldersCard() {
   const n = all('note'), row = (id, name, count, own) => `<div class="fli ${ui.folder === id ? 'on' : ''}" data-id="${esc(id)}" ${id !== 'all' ? `data-dropon="note" data-to="${esc(own ? id : '')}"` : ''}><button class="folder" data-act="folder" aria-pressed="${ui.folder === id}">${ic(id === 'all' ? 'notes' : 'folder')}<span>${esc(name)}</span><small>${count}</small></button>${own ? tools('folder', name) : ''}</div>`;
   return row('all', 'All notes', n.length) + folders().map(f => row(f.id, f.name, n.filter(x => x.folder === f.id).length, true)).join('') + row('none', 'Unsorted', n.filter(x => !noteFolder(x)).length);
@@ -1494,10 +1691,10 @@ function foldersCard() {
 function noteList() {
   const q = search.trim().toLowerCase();
   let l = all('note').sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.created || '').localeCompare(a.created || ''));
-  if (q) l = l.filter(n => n.text.toLowerCase().includes(q)); else if (ui.folder !== 'all') l = l.filter(n => ui.folder === 'none' ? !noteFolder(n) : n.folder === ui.folder);
+  if (q) l = l.filter(n => (n.text + ' ' + (n.files || []).map(f => f.name).join(' ')).toLowerCase().includes(q)); else if (ui.folder !== 'all') l = l.filter(n => ui.folder === 'none' ? !noteFolder(n) : n.folder === ui.folder);
   if (!l.length) return empty(q ? 'No notes match your search.' : 'No notes here yet.');
-  return `<div class="notes">${l.map(n => { const i = n.text.indexOf('\n'), title = i < 0 ? n.text : n.text.slice(0, i), rest = i < 0 ? '' : n.text.slice(i + 1).trim(), f = noteFolder(n);
-    return `<article class="item note" data-id="${esc(n.id)}" data-drag="note"><button class="open" data-act="edit" data-kind="note" data-dragok><b class="t">${esc(title)}</b>${rest ? `<p>${esc(rest)}</p>` : ''}</button><div class="tags">${n.pin ? `<span class="tag go">${ic('pin')}Pinned</span>` : ''}${f && (q || ui.folder === 'all') ? `<span class="tag">${esc(get(f).data.name)}</span>` : ''}</div>${tools('note', title, true)}</article>`; }).join('')}</div>`;
+  return `<div class="notes">${l.map(n => { const i = n.text.indexOf('\n'), title = i < 0 ? n.text : n.text.slice(0, i), rest = i < 0 ? '' : n.text.slice(i + 1).trim(), f = noteFolder(n), pics = (n.files || []).filter(x => x.type !== 'txt'), txts = (n.files || []).filter(x => x.type === 'txt');
+    return `<article class="item note" data-id="${esc(n.id)}" data-drag="note"><button class="open" data-act="edit" data-kind="note" data-dragok><b class="t">${esc(title)}</b>${rest ? `<p>${esc(rest)}</p>` : ''}</button>${pics.length ? `<div class="pics">${pics.slice(0, 4).map((x, i) => picHtml(x, i === 3 && pics.length > 4 ? `<b>+${pics.length - 3}</b>` : '')).join('')}</div>` : ''}${txts.length ? `<div class="txts">${txts.map(txtHtml).join('')}</div>` : ''}<div class="tags">${n.pin ? `<span class="tag go">${ic('pin')}Pinned</span>` : ''}${f && (q || ui.folder === 'all') ? `<span class="tag">${esc(get(f).data.name)}</span>` : ''}</div>${tools('note', title, true)}</article>`; }).join('')}</div>`;
 }
 
 /* ---------- 8. Finance ---------- */
@@ -2831,6 +3028,7 @@ function render() {
   $$('.scroll').forEach((x, i) => { if (scr[i]) x.scrollTop = scr[i]; });
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
   drawTimer(); sig = signature(); if (page === 'spotify') spAfter();
+  if (page === 'notes') fillFiles();
   if (before) glide(before);
   dropped = null;
   lateDraw?.();
@@ -2868,6 +3066,7 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
   const html = f => { const v = values[f.k] ?? f.def ?? '', id = 'f-' + f.k, req = f.req ? 'required' : '';
     if (f.type === 'toggle') return `<div class="f tog"><span id="${id}-l">${f.label}</span><button type="button" class="switch" role="switch" id="${id}" aria-checked="${!!v}" aria-labelledby="${id}-l" data-toggle></button></div>`;
     if (f.type === 'pick') return `<div class="f"><span class="fl" id="${id}-l">${f.label}</span><div class="pick" role="radiogroup" id="${id}" data-v="${v}" aria-labelledby="${id}-l">${f.opts.map((o, i) => `<button type="button" role="radio" aria-checked="${v === i + 1}" data-pick="${i + 1}">${f.icon(i + 1)}${o}</button>`).join('')}</div></div>`;
+    if (f.type === 'files') return `<div class="f"><span class="fl">${f.label}</span><div class="att">${attHtml(values[f.k])}</div></div>`;
     if (f.type === 'cat') return `<div class="f ${f.half ? 'half' : ''}"><label class="fq"><span>${f.label}</span><select id="${id}" data-cat="${id}-new">${catChoices(values.type, v)}</select></label><input id="${id}-new" maxlength="40" placeholder="Name of the new category" aria-label="Name of the new category" hidden></div>`;
     const inp = f.type === 'textarea' ? `<textarea id="${id}" maxlength="20000" ${req} placeholder="${esc(f.ph || '')}" ${f.rows ? `rows="${f.rows}"` : ''}>${esc(v)}</textarea>`
       : f.type === 'select' ? `<select id="${id}">${Object.entries(f.opts).map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`
@@ -2876,6 +3075,7 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
       return `<div class="f ${f.half ? 'half' : ''}"><label class="fq"><span>${f.label}</span>${inp}</label><div class="qd">${days.map(([n, day]) => `<button type="button" class="mini" data-q="${day}" data-for="${id}">${n}</button>`).join('')}</div></div>`; }
     return `<label class="f ${f.half ? 'half' : ''}"><span>${f.label}</span>${inp}</label>`; };
   const d = dialog(`<form novalidate><h2>${esc(title)}</h2>${info}<div class="fields">${fields.map(html).join('')}</div><p class="err" role="alert" hidden></p><div class="dlg-f">${onDelete ? `<button type="button" class="btn danger" data-x="del">${ic('trash')}Delete</button>` : ''}<button type="button" class="btn" data-x="no">Cancel</button><button class="btn pri">${save}</button></div></form>`);
+  if (fields.some(f => f.type === 'files')) { d._files = values.files || []; fillFiles(); }
   const F = $('form', d), err = m => { const e = $('.err', d); e.textContent = m; e.hidden = !m; };
   d.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -2888,7 +3088,9 @@ function form({ title, info = '', fields, values = {}, save = 'Save', onSave, on
   F.addEventListener('input', e => { const cat = e.target.id === 'f-type' && $('#f-cat', d); if (cat) { cat.innerHTML = catChoices(e.target.value, cat.value); $('#f-cat-new', d).hidden = cat.value !== '+'; } });
   F.addEventListener('submit', async e => {
     e.preventDefault(); const out = {}, go = $('.btn.pri', F); if (go.disabled) return;
+    if (attBusy.has(d)) return err('Still adding a file. Try again in a moment.');
     for (const f of fields) { const el = $('#f-' + f.k, d); let v;
+      if (f.type === 'files') { out[f.k] = d._files; continue; }
       if (f.type === 'toggle') v = el.getAttribute('aria-checked') === 'true';
       else if (f.type === 'pick') { v = +el.dataset.v || 0; if (!v) return err(`Choose ${f.label.toLowerCase()}.`); }
       else { v = el.value.trim();
@@ -2960,7 +3162,8 @@ const FORM = {
     check: v => v.link && !safeUrl(v.link) ? 'The link does not look like a web address.' : '', fix: (v, old) => jobDates({ ...v, quiet: !v.followup && !!old.quiet }) },
   session: { name: 'session', label: 'label', fields: () => [{ k: 'label', label: 'What you worked on' }, { k: 'minutes', label: 'Minutes', type: 'number', min: 1, max: 600, half: 1 }, { k: 'date', label: 'Day', type: 'date', req: 1, half: 1 }] },
   folder: { name: 'folder', label: 'name', fields: () => [{ k: 'name', label: 'Folder name', req: 1, len: 60 }] },
-  note: { name: 'note', label: 'text', fields: () => [{ k: 'text', label: 'Note', type: 'textarea', req: 1, rows: 10 }, { k: 'folder', label: 'Folder', type: 'select', opts: { '': 'Unsorted', ...Object.fromEntries(folders().map(f => [f.id, f.name])) } }, { k: 'pin', label: 'Pin to the top', type: 'toggle' }] },
+  note: { name: 'note', label: 'text', fields: () => [{ k: 'text', label: 'Note', type: 'textarea', rows: 10 }, { k: 'files', label: 'Photos and text files', type: 'files' }, { k: 'folder', label: 'Folder', type: 'select', opts: { '': 'Unsorted', ...Object.fromEntries(folders().map(f => [f.id, f.name])) } }, { k: 'pin', label: 'Pin to the top', type: 'toggle' }],
+    check: v => v.text || v.files.length ? '' : 'Write something, or add a photo or text file.', fix: v => ({ ...v, text: v.text || fileTitle(v.files) }) },
   tx: { name: 'entry', label: 'desc', fields: () => [{ k: 'type', label: 'Type', type: 'select', opts: { out: 'Expense', in: 'Income' }, half: 1 }, { k: 'amount', label: 'Amount in kr.', type: 'money', req: 1, half: 1 }, { k: 'desc', label: 'Description' }, { k: 'cat', label: 'Category', type: 'cat', half: 1 }, { k: 'date', label: 'Date', type: 'date', req: 1, half: 1 }] }
 };
 const stamp = () => ymd() + 'T' + hm();
@@ -3274,7 +3477,9 @@ document.addEventListener('submit', e => {
   const f = e.target.dataset?.form; if (!f) return; e.preventDefault();
   const val = id => $('#' + id).value.trim(), clear = (...ids) => { for (const id of ids) { delete ui.drafts[id]; $('#' + id).value = ''; } saveUi(); };
   if (f === 'task') { const t = val('q-task'); if (!t) return; clear('q-task'); commit(() => put('task', { title: t, due: '', star: false, done: false, order: nextOrder('task') })); $('#q-task')?.focus(); }
-  if (f === 'note') { const t = val('q-note'), fo = $('#q-folder').value; if (!t) return $('#q-note').focus(); clear('q-note'); commit(() => put('note', { text: t, folder: fo, pin: false, created: new Date().toISOString() })); toast('Note saved', { ms: 2500 }); }
+  if (f === 'note') { const t = val('q-note'), fo = $('#q-folder').value, files = ui.noteFiles || [];
+    if (attBusy.has(ui)) return toast('Still adding a file. Try again in a moment.', { ms: 3000 }); if (!t && !files.length) return $('#q-note').focus();
+    ui.noteFiles = []; clear('q-note'); commit(() => put('note', { text: t || fileTitle(files), files, folder: fo, pin: false, created: new Date().toISOString() })); toast('Note saved', { ms: 2500 }); }
   if (f === 'sp-client') { const v = val('sp-client'), bad = spCheckClient(v), er = $('#sp-client-err'); er.textContent = bad; er.hidden = !bad; if (!bad) commit(() => setSetting('spotify', { client: v })); }
   if (f === 'sp-search') { if (spWhere().sonos) { SPD.filter = val('sp-q'); spPaint(); } else { SPD.q = val('sp-q'); SPD.results = null; SPD.next = 0; spPaint(); spSearch(); } }
   if (f === 'tx') { const er = m => { const x = $('#tx-err'); x.textContent = m; x.hidden = false; }, a = parseMoney(val('tx-amount')), d = val('tx-date'), type = ui.drafts['tx-type'] || 'out';
@@ -3287,7 +3492,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if ('keep' in t.dataset) { ui.drafts[t.id] = t.value; saveUi(); }
   if (t.dataset.cat) { const box = document.getElementById(t.dataset.cat); box.hidden = t.value !== '+'; if (!box.hidden) setTimeout(() => box.focus()); }   // the dropdown takes the focus back first
-  if (t.id === 'n-search') { search = t.value; $('#note-list').innerHTML = noteList(); }
+  if (t.id === 'n-search') { search = t.value; $('#note-list').innerHTML = noteList(); fillFiles(); }
   if (t.id === 't-label') { timer.label = t.value; timer.ref = null; saveTimer(); }   // your own words: no longer about that block
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'q-note' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
@@ -3502,11 +3707,15 @@ function settings(sorting) {
     for (const k of ['job', 'ugc', 'other']) v[k] = { name: $(`#c-${k}-n`, d).value.trim() || CAT_DEF[k].name, words: $(`#c-${k}-w`, d)?.value.trim() ?? '', count: $(`#c-${k}-c`, d).getAttribute('aria-checked') === 'true' };
     commit(() => setSetting('cats', v)); d.close(); toast('Sorting saved', { ms: 2500 }); });
 }
-function backup() {
+async function backup() {
+  const files = {}, ids = [...noteFiles()]; let lost = 0;
+  if (ids.length) toast('Getting your photos and files ready…', { ms: 3000 });
+  for (const id of ids) { const d = await fileGet(id).catch(() => null); if (d) files[id] = d; else lost++; }
+  if (!session) return;
   const live = [...items.values()].filter(i => !i.deleted_at), a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'dash', v: VERSION, saved: new Date().toISOString(), items: live }, null, 1)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'dash', v: VERSION, saved: new Date().toISOString(), items: live, files }, null, 1)], { type: 'application/json' }));
   a.download = `dashboard-backup-${ymd()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  ui.lastBackup = ymd(); saveUi(); toast(`Backup downloaded with ${plural(live.length, 'item')}`);
+  ui.lastBackup = ymd(); saveUi(); toast(`Backup downloaded with ${plural(live.length, 'item')}` + (lost ? `, but ${plural(lost, 'photo or file', 'photos or files')} could not be fetched. Try again when you are online.` : ''), { ms: lost ? 15000 : 7000 });
 }
 $('#file').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; let o;
@@ -3515,7 +3724,8 @@ $('#file').addEventListener('change', async e => {
   if (o.v > VERSION) return toast('That backup is from a newer version of the dashboard.');
   const l = o.items.filter(validItem), now = [...items.values()].filter(i => !i.deleted_at).length;
   const d = dialog(`<div class="dlg"><h2>Restore this backup?</h2><p>It holds ${plural(l.length, 'item')}${o.saved ? ' from ' + esc(new Date(o.saved).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })) : ''}. It replaces the ${plural(now, 'item')} you have now${session ? ', on all your devices' : ''}.</p><div class="dlg-f"><button class="btn" data-x="no">Cancel</button><button class="btn pri" data-x="yes">Replace with backup</button></div></div>`);
-  d.addEventListener('click', e => { const x = e.target.closest('button')?.dataset.x; if (!x) return; d.close();
+  d.addEventListener('click', async e => { const x = e.target.closest('button')?.dataset.x; if (!x) return; d.close();
+    if (x === 'yes') for (const [id, v] of Object.entries(o.files || {})) if (/^file-[\w-]{1,80}$/.test(id) && fileOk(v)) try { await fileKeep(id, v); } catch { toast('The photos and files in the backup could not be kept on this device.'); break; }
     if (x === 'yes') commit(() => { const ids = new Set(l.map(i => i.id)); for (const i of [...items.values()]) if (!ids.has(i.id) && !i.deleted_at) del(i.id); for (const i of l) write({ id: i.id, kind: i.kind, data: i.data, updated_at: '', deleted_at: null }); }, 'Backup restored'); });
 });
 
@@ -3741,7 +3951,7 @@ $('#fab').innerHTML = ic('plus');
 applyMotion(); applyLook(); render(); if (session) enter(); tick(); sync();
 if (back.has('state') && (back.has('code') || back.has('error'))) (fromSpotify ? spReturn : fromSonos ? soReturn : gReturn)(back);
 setInterval(() => { if (!document.hidden) sync(); }, 30000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden || unsent().length) sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden || unsent().length || filesLeft().length) sync(); });
 addEventListener('online', sync);
 addEventListener('offline', () => { if (session) setSync('offline'); });
 if (/^https?:$/.test(location.protocol)) {   // not possible when opened as a file

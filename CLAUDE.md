@@ -103,6 +103,13 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Sonos's terms forbid controlling speakers over the home network, and ask for credit wherever its song data is shown: keep the "from Sonos" texts.
 - Away from the Spotify page, Sonos is only asked when the music is on a speaker, plus once per visit to find music Sonos started itself.
 
+## Photos and text files on notes
+- A note lists its files in `files` (`id`, `type`, `name`, size); a note without words is named after them. The content is a row of kind `file` in `dash_items`, but **not** an item: never add `file` to `KINDS`, or every photo lands in localStorage (about 5 MB, shared with QuestFit). `pull()` skips them.
+- On the device they are in IndexedDB `dash-files`, fetched when first seen. `dash.files` lists what is not sent; only files on a saved note are sent. Sign out waits for them, then empties IndexedDB.
+- A row takes 200,000 bytes, so photos are made smaller first (`fileRead`), which also removes the place they were taken. Only `data:image/webp` or `jpeg` is ever shown (`fileOk`).
+- `fileSweep` empties unused files once a day, after a week, and asks the account which notes exist, never only the device.
+- Backups hold the files too.
+
 ## Money and dropdowns
 - Categories are `MONEY_CATS` plus the ones already used; `+` in the dropdown means a new one, typed in the field below it. "Where the money went" sums the month's expenses.
 - Dropdowns are styled with `appearance: base-select`. A browser without it keeps its own list. Never redraw while an option has focus.

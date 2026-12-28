@@ -371,6 +371,15 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .li .main small{color:var(--ink-2);font-size:13px}
 .li .main small.hot{color:var(--warn)}
 .li.done b{color:var(--ink-3);text-decoration:line-through}
+/* mail check: the text takes the row, the two buttons drop below it when there is no room */
+.li.mail{flex-wrap:wrap;align-items:flex-start}
+.li.mail .main{flex:1 1 240px;overflow-wrap:anywhere}
+.li.mail .main .tag{margin-bottom:4px}
+.li.mail .main p{margin:2px 0;font-size:14px;color:var(--ink-2)}
+.li.mail .main small:empty{display:none}
+.li.mail .acts{display:flex;gap:6px;margin-left:auto}
+.li.mail .acts a{text-decoration:none}
+.mail-last{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .li .tools{opacity:.0;transition:opacity .14s}
 .li:hover .tools,.li:focus-within .tools{opacity:1}
 .scroll{max-height:420px;overflow:auto;margin-right:-8px;padding-right:8px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
@@ -1144,7 +1153,7 @@ async function sync() {
     setSync('on');
   } catch (e) {
     setSync(!session ? 'off' : e instanceof TypeError ? 'offline' : 'error', e.message);
-  } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } qfLoad(); gLoad(); aiPush(); }
+  } finally { syncing = false; if (syncAgain) { syncAgain = false; soon(); } qfLoad(); gLoad(); aiPush(); mailLoad(); }
 }
 
 /* ---------- photos and text files on notes ----------
@@ -1248,7 +1257,7 @@ function lock() {
   if (document.body.classList.contains('locked')) return;   // already there: keep what is being typed
   document.body.classList.add('locked');
   if (D) dragEnd(false);
-  closeMenu(); hideTip(); lateDraw = null; applyLook(); document.title = 'Dashboard';
+  closeMenu(); hideTip(); lateDraw = null; mailReset(); applyLook(); document.title = 'Dashboard';
   for (const el of $$('dialog')) el.remove();
   for (const id of ['top', 'brief', 'page', 'toasts', 'tip', 'pb-ask', 'pb-timer', 'pb-music']) { const el = document.getElementById(id); el.innerHTML = ''; el._h = ''; }
   const box = $('#lock');
@@ -1545,6 +1554,58 @@ function logCard() {
   out.sort((a, b) => b[0].localeCompare(a[0]));
   return out.length ? `<div class="list scroll">${out.map(o => `<div class="li"><span class="muted">${ic(o[2])}</span><div class="main"><b>${esc(o[3])}</b><small>${fmt(o[1], { weekday: 'long' })}</small></div></div>`).join('')}</div>`
     : empty('Finished blocks, tasks, applications and focus sessions from this week are listed here.');
+}
+
+/* ---------- mail check ----------
+   A scheduled Claude task reads the owner's mail and writes short lines to mail_digest (supabase/dash_mail.sql).
+   The page only reads them and ticks "done". Kept in memory only, so no mail text is stored on the device.
+   Everything in it comes from mail, so it is shown as plain text and only links to Gmail. */
+const MAIL = { user: null, items: [], run: null, loaded: false, missing: false, failed: false, sig: '' };
+const MAIL_CATS = { security: 'Security', deadline: 'Deadline', job: 'Job', other: 'Other' };
+const mailLink = u => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'mail.google.com' ? x.href : ''; } catch { return ''; } };
+const mailReset = () => Object.assign(MAIL, { user: null, items: [], run: null, loaded: false, missing: false, failed: false, sig: '' });
+async function mailLoad() {
+  if (!session) return;
+  const user = session.user; if (MAIL.user !== user) mailReset(); MAIL.user = user;
+  try {
+    const t = ymd();
+    const [items, runs] = await Promise.all([
+      api(`/rest/v1/mail_digest?select=id,category,title,summary,sender,due_date,gmail_url,digest_date&done=is.false&or=(digest_date.gte.${addDays(t, -7)},due_date.gte.${t})&order=digest_date.desc,created_at.desc&limit=100`),
+      api('/rest/v1/mail_digest_runs?select=run_at,status&order=run_at.desc&limit=1')]);
+    stillIn(user);
+    const rank = Object.keys(MAIL_CATS), due = m => m.due_date || '9999';
+    Object.assign(MAIL, { items: items.sort((a, b) => rank.indexOf(a.category) - rank.indexOf(b.category) || due(a).localeCompare(due(b))), run: runs[0] || null, loaded: true, missing: false, failed: false });
+  } catch (e) {
+    if (!session || MAIL.user !== user) return;
+    MAIL.missing = e.status === 404; MAIL.failed = !MAIL.missing;   // what was read before stays on screen
+  }
+  const sig = JSON.stringify([MAIL.items, MAIL.run, MAIL.loaded, MAIL.missing, MAIL.failed, mailStale()]);
+  if (sig !== MAIL.sig) { MAIL.sig = sig; if (page === 'week') redraw(); }
+}
+const mailStale = () => !!MAIL.run && Date.now() - Date.parse(MAIL.run.run_at) > 26 * 36e5;
+async function mailDone(id, done, item) {
+  const at = MAIL.items.findIndex(m => m.id === id), was = item || MAIL.items[at]; if (!was) return;
+  if (done) MAIL.items.splice(at, 1); render();
+  try { await api('/rest/v1/mail_digest?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { done } }); }
+  catch { toast('Could not save that. Try again when you are online.'); return mailLoad(); }
+  if (done) toast(`"${short(was.title)}" done`, { undo: () => mailDone(id, false, was) });
+  MAIL.sig = ''; mailLoad();
+}
+function mailCard() {
+  if (MAIL.missing) return empty('Mail check is not set up in the database yet.');
+  if (!MAIL.loaded) return empty(MAIL.failed ? 'Mail check could not be loaded.' : 'Loading…');
+  const run = MAIL.run, bad = run && run.status !== 'ok';
+  const when = run ? new Date(run.run_at) : null;
+  const last = when ? `Sidst tjekket: ${relDay(ymd(when))} at ${hm(when)}` : 'Not checked yet';
+  const warn = bad ? 'The last check failed' : mailStale() ? 'Over 26 hours ago' : '';
+  const rows = MAIL.items.map(m => {
+    const url = mailLink(m.gmail_url), late = isDay(m.due_date) && m.due_date < ymd();
+    return `<div class="li mail" data-mail="${esc(m.id)}"><div class="main"><span class="tag ${m.category === 'security' ? 'hot' : ''}">${esc(MAIL_CATS[m.category] || 'Other')}</span><b>${esc(m.title)}</b>
+      ${m.summary ? `<p>${esc(m.summary)}</p>` : ''}<small class="${late ? 'hot' : ''}">${[isDay(m.due_date) ? `${late ? 'Was due' : 'Due'} ${relDay(m.due_date)}` : '', m.sender].filter(Boolean).map(esc).join(' · ')}</small></div>
+      <div class="acts">${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the mail: ${esc(m.title)}">Open mail</a>` : ''}<button type="button" class="btn sm" data-act="mail-done" aria-label="Done: ${esc(m.title)}">${ic('check')}Done</button></div></div>`;
+  }).join('');
+  return `${rows ? `<div class="list scroll">${rows}</div>` : empty('Intet vigtigt')}
+    <p class="small muted mail-last">${esc(last)}${warn ? ` <span class="tag hot">${ic('alert')}${warn}</span>` : ''}${MAIL.failed ? ' <span class="tag">Could not refresh</span>' : ''}</p>`;
 }
 
 /* ---------- 3 and 4. Boards ---------- */
@@ -2818,6 +2879,7 @@ function spPlay(el) {
 /* ---------- pages ---------- */
 const PAGES = {
   week: { t: 'This Week', n: 'This Week', cards: () => [
+    card('mail', 'Mail check', 'full', mailCard),
     card('cal', `Week ${weekNo(weekStart)}, ${shortDate(weekStart)} to ${shortDate(addDays(weekStart, 6))}`, 'full', weekCard, weekActions),
     card('tasks', 'Tasks', 's4', tasksCard),
     card('prog', 'Planned vs done', 's4', progressCard, () => `<button class="ib quiet" data-act="cats" title="Sorting and keywords" aria-label="Sorting and keywords">${ic('gear')}</button>`),
@@ -3466,6 +3528,7 @@ const ACT = {
   late: el => { const id = el.closest('[data-late]').dataset.late, o = overdue().find(x => x.id === id); if (o) actLate(o, el.dataset.do || 'done', el.getBoundingClientRect()); },
   'late-done': el => ACT.late(el),
   'late-all': () => lateDialog(),
+  'mail-done': el => mailDone(el.closest('[data-mail]').dataset.mail, true),
   star: el => { const i = get(idOf(el)); commit(() => patch(i.id, { star: !i.data.star })); },
   'show-done': () => { ui.showDone = !ui.showDone; saveUi(); render(); },
   week: el => { const n = +el.dataset.n; weekStart = n ? addDays(weekStart, n) : monday(ymd()); render(); gLoad(); },

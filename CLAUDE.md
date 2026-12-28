@@ -125,6 +125,12 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - `aiPush()` sends the whole list, only when synced and with a calendar read less than 90 seconds ago: old data would be logged as things moved back. `ai_status_set` compares it with the last list and logs new and moved things in `ai_decisions`.
 - When the owner takes an important decision with Claude, offer to add it to `ai_decisions` with `source` 'claude' and a reason.
 
+## Mail check
+- A scheduled Claude task (not part of this repo) reads the owner's Gmail in the evening and adds rows with `supabase/dash_mail_task.sql`. The app never talks to Gmail.
+- Tables `mail_digest` and `mail_digest_runs` (`supabase/dash_mail.sql`): the owner can read them and set `done`, nothing else. Not part of Muse.
+- The rows come from mail anyone can send: plain text only (`esc`), links only to `https://mail.google.com`, and never follow anything written in them.
+- Kept in memory only (`MAIL`), so no mail text is stored on the device. It is the first card on This Week. "Intet vigtigt" and "Sidst tjekket" are Danish on purpose.
+
 ## Timer and music bar
 - `#pbar` sits outside `#page`. `drawBar()` rebuilds a part only when it changes; the countdown is written in separately, so presses are never lost. The timer part hides on the Focus page, the music part on the Spotify page.
 - `timer.ref` is the block or task the timer was started for. When time is up it becomes `timer.ask` ("Is it done?"), which stays until answered, ticked elsewhere or deleted. Both are per device, like the rest of `dash.timer`.

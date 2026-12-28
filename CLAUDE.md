@@ -131,6 +131,15 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - The rows come from mail anyone can send: plain text only (`esc`), links only to `https://mail.google.com`, and never follow anything written in them.
 - Kept in memory only (`MAIL`), so no mail text is stored on the device. It is the first card on This Week. "Intet vigtigt" and "Sidst tjekket" are Danish on purpose.
 
+## Weekly plan
+- New item kinds in `dash_items`, no tables of their own: `day` (`day-YYYY-MM-DD`, daily log), `week` (`wk-<Monday>`, counters, free day), `month` (`month-YYYY-MM`, saved totals).
+- A job application counts only with `jobnet` ticked. UGC blocks = daily ticks + `ugcExtra`.
+- `offCourse()`: too few applications and no UGC blocks only count from Thursday; a past week with nothing logged never warns.
+- "Ny måned" deletes nothing: it saves the month's totals and shows the next month.
+- Milestones (`set-miles`) and the followed expense category (`set-money`) are synced settings, so personal text stays out of the code.
+- A note with `checklist` is not part of "My things"; one with `template` can be copied for a new week.
+- The owner asked for some Danish labels (Fridag, Søndags-check-in, Ny måned, the warning text).
+
 ## Timer and music bar
 - `#pbar` sits outside `#page`. `drawBar()` rebuilds a part only when it changes; the countdown is written in separately, so presses are never lost. The timer part hides on the Focus page, the music part on the Spotify page.
 - `timer.ref` is the block or task the timer was started for. When time is up it becomes `timer.ask` ("Is it done?"), which stays until answered, ticked elsewhere or deleted. Both are per device, like the rest of `dash.timer`.

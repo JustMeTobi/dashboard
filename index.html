@@ -371,6 +371,36 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .li .main small{color:var(--ink-2);font-size:13px}
 .li .main small.hot{color:var(--warn)}
 .li.done b{color:var(--ink-3);text-decoration:line-through}
+/* daily log: one row per day, one day unfolded at a time */
+.dlog{display:grid;gap:6px}
+.dl{border:1px solid var(--line-soft);border-radius:var(--r-m);min-width:0}
+.dl.now{border-color:var(--accent-line)}
+.dl-h{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;width:100%;min-height:44px;padding:8px 13px;text-align:left}
+.dl-h>b{min-width:58px}
+.dl-sum{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--ink-2)}
+.dl-sum .hot{color:var(--warn);font-weight:600}
+.dl-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding:4px 13px 14px}
+.dl-b>.f{grid-column:auto}
+.dl-b>.dl-wide{grid-column:1/-1}
+.dl-b input.bad{border-color:var(--warn);color:var(--warn)}
+.dl-tick{display:flex;gap:11px;align-items:center;min-height:36px;font-size:14px}
+.dl-tick>span{min-width:0;overflow-wrap:anywhere}
+.wk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(260px,30%)),1fr));gap:18px 28px;align-items:start}
+.wk-row{min-width:0}
+.wk-name{margin-right:auto;font-size:14px;font-weight:600}
+.wk-row>.row{min-height:34px}
+.wk-row>.meter{margin-bottom:4px}
+.wk-step{gap:2px}
+.wk-add{margin-top:6px}
+.off .pz-text b{font-size:17px}
+.miles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px 28px}
+.mile{min-width:0;overflow-wrap:anywhere}
+.mile p{margin:2px 0 0;font-size:14px;color:var(--ink-2)}
+.from-template{margin-top:10px}
+.hist{width:100%;border-collapse:collapse;font-size:13px}
+.hist th,.hist td{text-align:right;padding:6px 0 6px 8px;border-bottom:1px solid var(--line-soft)}
+.hist th:first-child,.hist td:first-child{text-align:left;padding-left:0}
+@media (max-width:520px){.dl-b{grid-template-columns:minmax(0,1fr)}}
 /* mail check: the text takes the row, the two buttons drop below it when there is no room */
 .li.mail{flex-wrap:wrap;align-items:flex-start}
 .li.mail .main{flex:1 1 240px;overflow-wrap:anywhere}
@@ -1002,7 +1032,7 @@ const moneyInput = o => o == null ? '' : (o / 100).toLocaleString('da-DK', { use
    ============================================================ */
 const VERSION = 1;
 const K = { items: 'dash.items', ui: 'dash.ui', timer: 'dash.timer' };
-const KINDS = ['event', 'task', 'mood', 'project', 'job', 'session', 'folder', 'note', 'tx', 'setting', 'gmark'];
+const KINDS = ['event', 'task', 'mood', 'project', 'job', 'session', 'folder', 'note', 'tx', 'setting', 'gmark', 'day', 'week', 'month'];
 let items = new Map(), track = null, saveBroken = false;
 
 function readItems() {
@@ -1608,6 +1638,196 @@ function mailCard() {
     <p class="small muted mail-last">${esc(last)}${warn ? ` <span class="tag hot">${ic('alert')}${warn}</span>` : ''}${MAIL.failed ? ' <span class="tag">Could not refresh</span>' : ''}</p>`;
 }
 
+/* ---------- weekly plan: the daily log ----------
+   One "day" item per date (id day-YYYY-MM-DD) and one "week" item per Monday (id wk-YYYY-MM-DD).
+   Typed fields are saved without redrawing the page, so nothing jumps while you type. */
+const DL_MUST = [['job', '1 job action'], ['ugc', '1 UGC or content block (25 min)'], ['qf', 'QuestFit workout']];
+const DL_BONUS = [['b830', 'Up at 8:30'], ['light', '15 min daylight before 12'], ['screens', 'Screens off 30 min before bed']];
+const LATE_WAKE = '10:00', GAME_MAX = 120, GAME_FREE = 240;
+let dayOpen = null;   // the day that is unfolded; null = today
+const dayData = d => get('day-' + d)?.data || {};
+const weekData = w => get('wk-' + w)?.data || {};
+const dayPatch = (d, part) => put('day', { ...dayData(d), date: d, ...part }, 'day-' + d);
+const weekPatch = (w, part) => put('week', { ...weekData(w), week: w, ...part }, 'wk-' + w);
+const lateWake = x => !!x.wake && x.wake > LATE_WAKE;
+const gameLimit = d => weekData(monday(d)).free === d ? GAME_FREE : GAME_MAX;
+function daySum(d) {
+  const x = dayData(d), n = DL_MUST.filter(([k]) => x[k]).length, parts = [];
+  if (x.wake) parts.push(`<span class="${lateWake(x) ? 'hot' : ''}">Up ${esc(x.wake)}</span>`);
+  if (x.energy) parts.push(`<span>Energy ${+x.energy}</span>`);
+  parts.push(`<span>${n}/3</span>`);
+  if (x.game != null) parts.push(`<span class="${x.game > gameLimit(d) ? 'hot' : ''}">Gaming ${+x.game} min</span>`);
+  if (weekData(monday(d)).free === d) parts.push('<span class="tag go">Fridag</span>');
+  return parts.join('');
+}
+function dayLogCard() {
+  const t = ymd(), days = weekDays(), open = dayOpen === '' || days.includes(dayOpen) ? dayOpen : days.includes(t) ? t : days[0];
+  return `<div class="dlog">${days.map(d => {
+    const x = dayData(d), on = d === open, free = weekData(weekStart).free === d, id = k => `dl-${k}-${d}`;
+    const tick = ([k, name]) => `<div class="dl-tick">${`<button type="button" class="check" id="${id(k)}" data-act="dl-tick" data-k="${k}" data-d="${d}" aria-pressed="${!!x[k]}" aria-label="${name}">${ic('check')}</button>`}<span>${name}</span></div>`;
+    return `<section class="dl ${on ? 'open' : ''} ${d === t ? 'now' : ''}"><button type="button" class="dl-h" id="${id('h')}" data-act="dl-open" data-d="${d}" aria-expanded="${on}"><b>${fmt(d, { weekday: 'short' })} ${toDate(d).getDate()}</b><span class="dl-sum" id="${id('sum')}">${daySum(d)}</span></button>
+    ${on ? `<div class="dl-b">
+      <label class="f"><span>Woke up at</span><input type="time" id="${id('wake')}" data-dl="wake" data-d="${d}" value="${esc(x.wake || '')}" class="${lateWake(x) ? 'bad' : ''}"></label>
+      <label class="f"><span>Gaming and anime, minutes</span><input type="number" inputmode="numeric" min="0" max="1440" step="5" id="${id('game')}" data-dl="game" data-d="${d}" value="${x.game ?? ''}"></label>
+      <label class="f dl-wide"><span>Energy <output id="${id('en-out')}">${x.energy ? +x.energy + ' of 10' : 'not set'}</output></span><input type="range" min="1" max="10" id="${id('energy')}" data-dl="energy" data-d="${d}" value="${+x.energy || 5}"></label>
+      <label class="f dl-wide"><span>When was I most tired?</span><input id="${id('tired')}" data-dl="tired" data-d="${d}" maxlength="120" value="${esc(x.tired || '')}" autocomplete="off"></label>
+      <div><div class="label">Non-negotiables</div>${DL_MUST.map(tick).join('')}</div>
+      <div><div class="label">Bonus</div>${DL_BONUS.map(tick).join('')}</div>
+      <div class="dl-wide row"><span>Fridag (gaming limit 4 hours)</span><button type="button" class="switch" role="switch" id="${id('free')}" data-act="dl-free" data-d="${d}" aria-checked="${free}" aria-label="Fridag"></button></div>
+    </div>` : ''}</section>`;
+  }).join('')}</div>`;
+}
+/* after a typed field: only the parts that are worked out from it are drawn again */
+function wkRefresh(d) {
+  const el = document.getElementById('dl-sum-' + d); if (el) el.innerHTML = daySum(d);
+  const w = document.getElementById('dl-wake-' + d); if (w) w.classList.toggle('bad', lateWake(dayData(d)));
+  const c = document.querySelector('.card[data-id=counts] > .card-b'); if (c) c.innerHTML = countsCard();
+  $('#brief').innerHTML = zoneBanner() + notices() + briefing();
+}
+/* saved as you type, so a redraw from a sync never loses it */
+function dlSave(el) {
+  const k = el.dataset.dl, d = el.dataset.d; let v = el.value.trim();
+  if (el.validity.badInput) return;   // a half-typed time is left alone
+  if (k === 'energy') { v = clamp(Math.round(+v), 1, 10); $('#dl-en-out-' + d).textContent = v + ' of 10'; }
+  if (k === 'game') v = v === '' ? null : clamp(Math.round(+v) || 0, 0, 1440);
+  if ((dayData(d)[k] ?? '') === (v ?? '')) return;
+  dayPatch(d, { [k]: v }); persist(); wkRefresh(d);
+}
+document.addEventListener('input', e => { const el = e.target.closest?.('[data-dl]'); if (el) dlSave(el); });
+document.addEventListener('click', e => { const el = e.target.closest?.('[data-dl="energy"]'); if (el) dlSave(el); });   // a tap on 5, where it already stands
+
+/* ---------- weekly plan: the week's counters, the warning and the Sunday check-in ----------
+   Applications are job items; one counts only when it is also uploaded to Jobnet.dk (field "jobnet").
+   UGC blocks are the daily ticks plus any extra ones added on the card. */
+const WK = [['briefs', 'Brand briefs applied for', 5], ['samples', 'New UGC samples', 1], ['videos', 'Own content videos', 3]];
+const CAL_DAYS = [['tue', 'Tuesday', 1], ['fri', 'Friday', 4], ['sun', 'Sunday', 6]];
+const isSent = j => j.status !== 'saved' && isDay(j.applied);
+const sentIn = w => all('job').filter(j => isSent(j) && j.applied >= w && j.applied <= addDays(w, 6)).sort((a, b) => a.applied.localeCompare(b.applied));
+function weekStats(w) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(w, i)), log = days.map(d => ({ d, ...dayData(d) })), x = weekData(w), sent = sentIn(w);
+  const gamed = log.filter(l => l.game != null), rated = log.filter(l => l.energy), low = Math.min(...rated.map(l => l.energy));
+  return { sent, apps: sent.filter(j => j.jobnet).length, waiting: sent.filter(j => !j.jobnet).length,
+    ugc: log.filter(l => l.ugc).length + (x.ugcExtra || 0), briefs: x.briefs || 0, samples: x.samples || 0, videos: x.videos || 0,
+    cal: CAL_DAYS.filter(([k]) => x.cal?.[k]).length, qf: log.filter(l => l.qf).length,
+    over: gamed.filter(l => l.game > gameLimit(l.d)).length, game: gamed.length ? Math.round(gamed.reduce((a, l) => a + l.game, 0) / gamed.length) : null,
+    late: log.filter(lateWake).length, energy: rated.length ? rated.reduce((a, l) => a + l.energy, 0) / rated.length : null, low: rated.filter(l => l.energy === low),
+    tired: log.filter(l => l.tired), empty: !sent.length && !get('wk-' + w) && days.every(d => !get('day-' + d)) };
+}
+/* Why the week is off course. Too few applications or no UGC only counts from Thursday, or every Monday would warn. */
+function offCourse(w, today = ymd()) {
+  const s = weekStats(w), now = monday(today);
+  if (w > now || (w < now && s.empty)) return [];
+  const late = w < now || (toDate(today).getDay() + 6) % 7 >= 3, out = [];
+  if (s.over >= 3) out.push(`Gaming over the limit on ${s.over} days`);
+  if (late && s.apps < 2) out.push(`Only ${plural(s.apps, 'application')} uploaded to Jobnet`);
+  if (late && !s.ugc) out.push('No UGC blocks');
+  if (s.late >= 3) out.push(`Up after ${LATE_WAKE} on ${s.late} days`);
+  return out;
+}
+function offBanner() {
+  const why = page === 'week' ? offCourse(weekStart) : []; if (!why.length) return '';
+  return `<section class="pz tone off" aria-label="Off course">${ic('alert')}<div class="pz-text"><div class="label">Off course</div><b>Minimum-uge: 1 jobhandling + 1 UGC-blok hver dag</b><small>${why.join(' · ')}</small></div></section>`;
+}
+function countsCard() {
+  const s = weekStats(weekStart), x = weekData(weekStart);
+  const meter = (name, n, goal, cls = '') => `<div class="meter" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(n, goal)}"><i class="${cls}" style="width:${clamp(n / goal, 0, 1) * 100}%"></i></div>`;
+  const step = (k, name) => `<span class="row wk-step"><button type="button" class="ib" id="wk-less-${k}" data-act="wk-step" data-k="${k}" data-by="-1" aria-label="One less: ${name}">−</button><button type="button" class="ib" id="wk-more-${k}" data-act="wk-step" data-k="${k}" data-by="1" aria-label="One more: ${name}">${ic('plus')}</button></span>`;
+  const rowOf = (name, text, n, goal, extra = '', cls = '') => `<div class="wk-row" data-row="${name}"><div class="row"><span class="wk-name">${name}</span><b>${text}</b>${extra}</div>${meter(name, n, goal, cls)}</div>`;
+  const list = s.sent.map(j => `<div class="dl-tick" data-id="${esc(j.id)}"><button type="button" class="check" data-act="jobnet" aria-pressed="${!!j.jobnet}" aria-label="Uploaded to Jobnet.dk: ${esc(j.company)}">${ic('check')}</button><span>${esc(j.company)} <small class="muted">${j.jobnet ? 'uploaded to Jobnet.dk' : 'not on Jobnet.dk yet'}</small></span></div>`).join('');
+  return `<div class="wk">
+    <div>${rowOf('Job applications', `${s.apps}/4`, s.apps, 4, '', 'c-job')}${list}<div class="wk-add">${add('job', 'Add application', 'data-status="applied"')}</div></div>
+    ${rowOf('UGC blocks', `${s.ugc}/3 <small class="muted">goal 5</small>`, s.ugc, 5, step('ugcExtra', 'UGC blocks'), 'c-ugc')}
+    ${WK.map(([k, name, goal]) => rowOf(name, `${s[k]}/${goal}${k === 'videos' && s[k] > goal ? ' <span class="tag hot">Max 3</span>' : ''}`, s[k], goal, step(k, name))).join('')}
+    <div class="wk-row" data-row="Calisthenics"><div class="row"><span class="wk-name">Calisthenics</span><b>${s.cal}/3</b></div>${CAL_DAYS.map(([k, name]) => `<div class="dl-tick"><button type="button" class="check" data-act="wk-cal" data-k="${k}" aria-pressed="${!!x.cal?.[k]}" aria-label="Calisthenics ${name}">${ic('check')}</button><span>${name}</span></div>`).join('')}</div></div>`;
+}
+const num1 = n => n.toLocaleString('da-DK', { maximumFractionDigits: 1 });
+function checkinText(w) {
+  const s = weekStats(w), dayName = d => toDate(d).toLocaleDateString('da-DK', { weekday: 'long' });
+  const low = s.low.map(l => dayName(l.d) + (l.tired ? ` (${l.tired})` : '')).join(', ');
+  const tired = s.tired.map(l => `${dayName(l.d)}: ${l.tired}`).join('; ');
+  return [`Søndags-check-in, uge ${weekNo(w)}`, '',
+    `1. Ansøgninger sendt: ${s.sent.length} (uploadet til Jobnet.dk: ${s.apps} af målet 4)`,
+    `2. UGC-blokke, samples, briefs: ${s.ugc} ${s.ugc === 1 ? 'blok' : 'blokke'}, ${s.samples} samples, ${s.briefs} briefs`,
+    `3. Content-videoer postet: ${s.videos}`,
+    `4. Workouts: QuestFit ${s.qf} dage, calisthenics ${s.cal}/3`,
+    `5. Gennemsnitlig gaming/anime pr. dag: ${s.game == null ? 'ikke noteret' : s.game + ' min'}`,
+    `6. Energi 1-10 og hvornår lavest: ${s.energy == null ? 'ikke noteret' : `gennemsnit ${num1(s.energy)}, lavest ${s.low[0].energy} ${low}`}${tired ? `. Mest træt: ${tired}` : ''}`,
+    '7. Næste uges vagter: ',
+    '8. Én ting at ændre: '].join('\n');
+}
+function checkinDialog() {
+  const d = dialog(`<div class="dlg"><h2>Søndags-check-in</h2><p class="muted small">Fill in 7 and 8 here if you like, then copy it into Claude or Muse.</p><textarea rows="14" aria-label="Check-in text">${esc(checkinText(weekStart))}</textarea><div class="dlg-f"><button type="button" class="btn" data-x="ok">Close</button><button type="button" class="btn pri" data-x="copy">Copy</button></div></div>`);
+  d.addEventListener('click', async e => {
+    const x = e.target.closest('button')?.dataset.x; if (x === 'ok') return d.close(); if (x !== 'copy') return;
+    const box = $('textarea', d);
+    try { await navigator.clipboard.writeText(box.value); } catch { box.select(); if (!document.execCommand('copy')) return toast('Could not copy. Mark the text and copy it yourself.'); }
+    d.close(); toast('Copied', { ms: 3000 });
+  });
+}
+/* ---------- new month and the month history ----------
+   Money is already counted per month, so a "reset" removes nothing: it saves the month's totals as a "month" item
+   (id month-YYYY-MM) and shows the next month, which starts at zero. */
+const monthSums = m => { const l = monthTx(m); return { n: l.length, in: sum(l, 'in'), out: sum(l, 'out'), net: net(l) }; };
+/* the month that just ended, if it has not been saved yet; otherwise this one */
+function monthToClose(today = ymd()) {
+  const cur = today.slice(0, 7), prev = addMonths(cur, -1);
+  return monthTx(prev).length && !get('month-' + prev) ? prev : cur;
+}
+function monthDialog() {
+  const m = monthToClose(), x = monthSums(m);
+  if (!x.n) return toast(`Nothing added in ${mName(m)} yet, so there is nothing to save.`);
+  const d = dialog(`<div class="dlg"><h2>Ny måned</h2><p>Er du sikker? Måneden gemmes i historikken</p><p><b>${mName(m)}</b>: in ${kr(x.in)}, out ${kr(x.out)}, difference ${kr(x.net)}</p><p class="muted small">Nothing is deleted. The next month starts at zero.</p><div class="dlg-f"><button type="button" class="btn" data-x="no">Cancel</button><button type="button" class="btn pri" data-x="yes">Save and start new month</button></div></div>`);
+  d.addEventListener('click', e => {
+    const a = e.target.closest('button')?.dataset.x; if (!a) return; d.close(); if (a !== 'yes') return;
+    month = addMonths(m, 1);
+    commit(() => put('month', { month: m, in: x.in, out: x.out, net: x.net, closedAt: stamp() }, 'month-' + m), `${mName(m)} is saved in the history`);
+  });
+}
+function historyCard() {
+  const l = all('month').sort((a, b) => b.month.localeCompare(a.month));
+  if (!l.length) return empty('Press "Ny måned" when a month is over, and its totals are listed here.');
+  return `<div class="scroll" style="max-height:320px"><table class="hist"><thead><tr><th>Month</th><th>In</th><th>Out</th><th>Net</th></tr></thead><tbody>${l.map(h => { const now = monthSums(h.month), x = now.n ? now : h;   // a late entry still counts
+    return `<tr><td>${mName(h.month, { month: 'short', year: 'numeric' })}</td><td>${kr(x.in)}</td><td>${kr(x.out)}</td><td>${kr(x.net)}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+/* One expense category can be followed from a chosen month (synced setting "money", so its name is not in this file). */
+const moneySet = () => setting('money', { out: [], track: null });
+function trackCard() {
+  const { cat, from } = moneySet().track, l = all('tx').filter(x => x.type === 'out' && x.cat === cat && x.date >= from + '-01');
+  const by = new Map(); for (const x of l) by.set(x.date.slice(0, 7), (by.get(x.date.slice(0, 7)) || 0) + x.amount);
+  return `${tile(kr(sum(l, 'out')))}<p class="muted small" style="margin:6px 0 10px">Paid since ${mName(from)}. Add it as an expense with the category "${esc(cat)}".</p>${[...by].sort((a, b) => b[0].localeCompare(a[0])).map(([m, v]) => `<div class="row small"><span style="margin-right:auto">${mName(m)}</span><b>${kr(v)}</b></div>`).join('')}`;
+}
+function monthBanner() {
+  const t = ymd(), prev = addMonths(t.slice(0, 7), -1);
+  if (t.slice(8) !== '01' || !monthTx(prev).length || get('month-' + prev)) return '';
+  return `<section class="brief slim glass" aria-label="New month"><b>Ny måned – tryk reset</b><button type="button" class="btn sm" data-act="month-close">Ny måned</button></section>`;
+}
+
+const notices = () => offBanner() + monthBanner();
+
+/* Milestones are a synced setting (set-miles), so their names are not in this file. */
+const miles = () => setting('miles', { list: [] }).list;
+function milesCard() {
+  const t = ymd(), l = [...miles()].sort((a, b) => a.date.localeCompare(b.date));
+  if (!l.length) return empty('Add a date you are working towards, and the days left are counted here.');
+  return `<div class="miles">${l.map(m => { const n = Math.round((toDate(m.date) - toDate(t)) / 864e5);
+    return `<div class="mile"><div class="big">${Math.abs(n)}<small> ${n < 0 ? (n === -1 ? 'day ago' : 'days ago') : n === 1 ? 'day left' : 'days left'}</small></div><b>${fmt(m.date, { day: 'numeric', month: 'long', year: 'numeric' })}</b><p>${esc(m.text)}</p></div>`; }).join('')}</div>`;
+}
+/* one per line: "31/1 2027: what" */
+function readMiles(text) {
+  const out = [];
+  for (const line of String(text).split('\n').map(x => x.trim()).filter(Boolean)) {
+    const m = line.match(/^(\d{1,2})[\/.](\d{1,2})[\/. -](\d{4})\s*[:\-–]?\s*(.+)$/); if (!m) return null;
+    const date = `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`; if (ymd(toDate(date)) !== date) return null;
+    out.push({ date, text: m[4].slice(0, 200) });
+  }
+  return out;
+}
+function milesDialog() {
+  form({ title: 'Milestones', values: { list: miles().map(m => `${+m.date.slice(8)}/${+m.date.slice(5, 7)} ${m.date.slice(0, 4)}: ${m.text}`).join('\n') },
+    fields: [{ k: 'list', label: 'One per line: day/month year: what', type: 'textarea', rows: 6, ph: '31/1 2027: Send the report' }],
+    onSave: v => { const list = readMiles(v.list); if (!list) return 'Write each line like this: 31/1 2027: what'; commit(() => setSetting('miles', { list })); } });
+}
+
 /* ---------- 3 and 4. Boards ---------- */
 const PSTAT = { active: 'Active', standby: 'On standby', finished: 'Finished' };
 const JSTAT = { saved: 'Saved', applied: 'Applied', interview: 'Interview', offer: 'Offer', closed: 'Closed' };
@@ -1627,12 +1847,12 @@ const jobHtml = j => { const url = j.link && safeUrl(j.link), due = followDue(j)
     <div class="tags">${live && j.interview && j.interview.slice(0, 10) >= ymd() ? `<span class="tag go">${ic('week')}Interview ${dt(j.interview)}</span>` : ''}
     ${due ? `<span class="tag hot">${ic('alert')}Follow up</span>` : ''}
     ${j.status === 'saved' && isDay(j.deadline) ? `<span class="tag ${j.deadline < ymd() ? 'hot' : ''}">${ic('clock')}Deadline ${shortDate(j.deadline)}</span>` : ''}
-    ${isDay(j.applied) && j.status !== 'saved' ? `<span class="tag">Sent ${shortDate(j.applied)}</span>` : ''}${j.cv ? `<span class="tag">CV: ${esc(j.cv)}</span>` : ''}</div>
+    ${isDay(j.applied) && j.status !== 'saved' ? `<span class="tag">Sent ${shortDate(j.applied)}</span>` : ''}${j.cv ? `<span class="tag">CV: ${esc(j.cv)}</span>` : ''}${isSent(j) ? `<span class="tag ${j.jobnet ? 'go' : ''}">${j.jobnet ? 'On Jobnet' : 'Not on Jobnet yet'}</span>` : ''}</div>
     ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open job ad</a>` : ''}${tools('job', j.company, true)}</article>`; };
 
 function sentCard() {
-  const goal = setting('jobs', { goal: 4 }).goal, w = monday(ymd()), n = all('job').filter(j => j.status !== 'saved' && isDay(j.applied) && j.applied >= w && j.applied <= addDays(w, 6)).length, total = all('job').filter(j => isDay(j.applied) && j.status !== 'saved').length;
-  return `<div class="big">${n} <small>of ${goal} this week</small></div><div class="meter" style="margin:14px 0 10px"><i class="c-job" style="width:${clamp(n / goal, 0, 1) * 100}%"></i></div><p class="muted small">${total} sent in total</p>`;
+  const goal = setting('jobs', { goal: 4 }).goal, w = weekStats(monday(ymd())), total = all('job').filter(isSent).length;
+  return `<div class="big">${w.apps} <small>of ${goal} this week</small></div><div class="meter" style="margin:14px 0 10px"><i class="c-job" style="width:${clamp(w.apps / goal, 0, 1) * 100}%"></i></div><p class="muted small">${w.waiting ? `${w.waiting} waiting for Jobnet.dk · ` : ''}${total} sent in total</p>`;
 }
 function interviewsCard() {
   const now = ymd() + 'T' + hm(), l = all('job').filter(j => j.interview && j.interview >= now && j.status !== 'closed').sort((a, b) => a.interview.localeCompare(b.interview));
@@ -1678,8 +1898,8 @@ function quickNote() {
 }
 /* A note can hold a list of things: { id, t, got }, where got is the day it was received, or empty while it is on the way. */
 const noteTitle = n => n.text.split('\n')[0];
-const gotCheck = x => `<button type="button" class="check" data-act="got" data-i="${esc(x.id)}" aria-pressed="${!!x.got}" aria-label="${esc(x.t)}: ${x.got ? 'received' : 'on the way'}">${ic('check')}</button>`;
-const things = () => all('note').flatMap(n => (n.list || []).map((x, i) => ({ ...x, i, note: n.id, from: noteTitle(n), made: n.created || '' })));
+const gotCheck = x => `<button type="button" class="check" data-act="got" data-i="${esc(x.id)}" aria-pressed="${!!x.got}" aria-label="${esc(x.t)}: ${x.got ? 'ticked' : 'not ticked'}">${ic('check')}</button>`;
+const things = () => all('note').filter(n => !n.checklist).flatMap(n => (n.list || []).map((x, i) => ({ ...x, i, note: n.id, from: noteTitle(n), made: n.created || '' })));
 function thingsCard() {
   const l = things(), way = l.filter(x => !x.got).sort((a, b) => b.made.localeCompare(a.made) || a.i - b.i), got = l.filter(x => x.got).sort((a, b) => b.got.localeCompare(a.got) || b.made.localeCompare(a.made) || a.i - b.i);
   const col = (name, rows, none) => `<div><div class="label">${name}<b>${rows.length}</b></div>${rows.length ? `<ul class="list scroll" tabindex="0" aria-label="${name}">${rows.map(x => `<li class="li" data-id="${esc(x.id)}" data-note="${esc(x.note)}">${gotCheck(x)}<button type="button" class="main" data-act="thing" title="Open the note"><b>${esc(x.t)}</b><small>${esc(x.from)}${isDay(x.got) ? ' · received ' + shortDate(x.got) : ''}</small></button></li>`).join('')}</ul>` : `<p class="muted small" style="margin-top:8px">${none}</p>`}</div>`;
@@ -1808,7 +2028,7 @@ function noteList() {
   if (q) l = l.filter(n => (n.text + ' ' + [...(n.files || []).map(f => f.name), ...(n.list || []).map(x => x.t)].join(' ')).toLowerCase().includes(q)); else if (ui.folder !== 'all') l = l.filter(n => ui.folder === 'none' ? !noteFolder(n) : n.folder === ui.folder);
   if (!l.length) return empty(q ? 'No notes match your search.' : 'No notes here yet.');
   return `<div class="notes">${l.map(n => { const i = n.text.indexOf('\n'), title = i < 0 ? n.text : n.text.slice(0, i), rest = i < 0 ? '' : n.text.slice(i + 1).trim(), f = noteFolder(n), pics = (n.files || []).filter(x => x.type !== 'txt'), txts = (n.files || []).filter(x => x.type === 'txt');
-    return `<article class="item note" data-id="${esc(n.id)}" data-drag="note"><button class="open" data-act="edit" data-kind="note" data-dragok><b class="t">${esc(title)}</b>${rest ? `<p>${esc(rest)}</p>` : ''}</button>${noteThings(n)}${pics.length ? `<div class="pics">${pics.slice(0, 4).map((x, i) => picHtml(x, i === 3 && pics.length > 4 ? `<b>+${pics.length - 3}</b>` : '')).join('')}</div>` : ''}${txts.length ? `<div class="txts">${txts.map(txtHtml).join('')}</div>` : ''}<div class="tags">${n.pin ? `<span class="tag go">${ic('pin')}Pinned</span>` : ''}${n.list?.length ? `<span class="tag">${n.list.filter(x => x.got).length} of ${n.list.length} received</span>` : ''}${f && (q || ui.folder === 'all') ? `<span class="tag">${esc(get(f).data.name)}</span>` : ''}</div>${tools('note', title, true)}</article>`; }).join('')}</div>`;
+    return `<article class="item note" data-id="${esc(n.id)}" data-drag="note"><button class="open" data-act="edit" data-kind="note" data-dragok><b class="t">${esc(title)}</b>${rest ? `<p>${esc(rest)}</p>` : ''}</button>${noteThings(n)}${pics.length ? `<div class="pics">${pics.slice(0, 4).map((x, i) => picHtml(x, i === 3 && pics.length > 4 ? `<b>+${pics.length - 3}</b>` : '')).join('')}</div>` : ''}${txts.length ? `<div class="txts">${txts.map(txtHtml).join('')}</div>` : ''}<div class="tags">${n.pin ? `<span class="tag go">${ic('pin')}Pinned</span>` : ''}${n.list?.length ? `<span class="tag">${n.list.filter(x => x.got).length} of ${n.list.length} ${n.checklist ? 'done' : 'received'}</span>` : ''}${f && (q || ui.folder === 'all') ? `<span class="tag">${esc(get(f).data.name)}</span>` : ''}</div>${n.template ? `<button type="button" class="btn sm from-template" data-act="from-template">${ic('plus')}New copy for this week</button>` : ''}${tools('note', title, true)}</article>`; }).join('')}</div>`;
 }
 
 /* ---------- 8. Finance ---------- */
@@ -1824,7 +2044,7 @@ function onHandCard() {
 const MONEY_CATS = { out: ['Food', 'Home', 'Transport', 'Shopping', 'Fun', 'Health', 'Subscriptions', 'Savings'], in: ['Salary', 'UGC', 'Gift', 'Refund'] };
 function moneyCats(type) {
   const own = all('tx').filter(x => x.type === type && x.cat && x.cat !== 'Other').map(x => x.cat).sort((a, b) => a.localeCompare(b));
-  return [...new Set([...MONEY_CATS[type === 'in' ? 'in' : 'out'], ...own, 'Other'])];
+  return [...new Set([...MONEY_CATS[type === 'in' ? 'in' : 'out'], ...(type === 'in' ? [] : moneySet().out), ...own, 'Other'])];
 }
 const catChoices = (type, now = '') => [['', 'No category'], ...moneyCats(type).map(c => [c, c]), ['+', 'New category…']].map(([v, n]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(n)}</option>`).join('');
 /* what the dropdown and the name field add up to; an old category is reused whatever the capitals */
@@ -2880,6 +3100,9 @@ function spPlay(el) {
 const PAGES = {
   week: { t: 'This Week', n: 'This Week', cards: () => [
     card('mail', 'Mail check', 'full', mailCard),
+    card('daylog', 'Daily log', 'full', dayLogCard),
+    card('counts', `Week ${weekNo(weekStart)} goals`, 'full', countsCard, () => `<button type="button" class="btn sm" data-act="checkin">Søndags-check-in</button>`),
+    card('miles', 'Milestones', 'full', milesCard, () => `<button type="button" class="ib quiet" data-act="miles" title="Change" aria-label="Change milestones">${ic('edit')}</button>`),
     card('cal', `Week ${weekNo(weekStart)}, ${shortDate(weekStart)} to ${shortDate(addDays(weekStart, 6))}`, 'full', weekCard, weekActions),
     card('tasks', 'Tasks', 's4', tasksCard),
     card('prog', 'Planned vs done', 's4', progressCard, () => `<button class="ib quiet" data-act="cats" title="Sorting and keywords" aria-label="Sorting and keywords">${ic('gear')}</button>`),
@@ -2898,12 +3121,13 @@ const PAGES = {
     card('quick', 'New note', 'full', quickNote), ...(things().length ? [card('things', 'My things', 'full', thingsCard)] : []), card('fold', 'Folders', 's3', foldersCard, () => add('folder', 'Folder')),
     card('list', 'Notes', 's9', () => `<div id="note-list">${noteList()}</div>`, () => `<input id="n-search" type="search" placeholder="Search all notes" aria-label="Search all notes" style="flex:1 1 120px;width:auto;min-width:0;max-width:260px" value="${esc(search)}">`)] },
   spotify: { t: 'Spotify', n: 'Spotify', cards: () => spCards() },
-  finance: { t: 'Finance', n: 'Finance', sub: () => `<span class="row" style="gap:4px"><button class="ib" data-act="month" data-n="-1" aria-label="Previous month">${ic('left')}</button><b style="min-width:138px;text-align:center">${mName(month)}</b><button class="ib" data-act="month" data-n="1" aria-label="Next month">${ic('right')}</button>${month !== ymd().slice(0, 7) ? '<button class="btn sm" data-act="month" data-n="0">This month</button>' : ''}</span>`, cards: () => [
+  finance: { t: 'Finance', n: 'Finance', sub: () => `<span class="row" style="gap:4px"><button class="ib" data-act="month" data-n="-1" aria-label="Previous month">${ic('left')}</button><b style="min-width:138px;text-align:center">${mName(month)}</b><button class="ib" data-act="month" data-n="1" aria-label="Next month">${ic('right')}</button>${month !== ymd().slice(0, 7) ? '<button class="btn sm" data-act="month" data-n="0">This month</button>' : ''}<button class="btn sm" data-act="month-close">Ny måned</button></span>`, cards: () => [
     card('in', 'Money in', 's3 keep half', () => tile(kr(sum(monthTx(month), 'in')))), card('out', 'Money out', 's3 keep half', () => tile(kr(sum(monthTx(month), 'out')))),
     card('diff', 'Difference', 's3 keep half', () => { const n = net(monthTx(month)); return tile((n > 0 ? '+' : n < 0 ? '−' : '') + kr(Math.abs(n))); }),
     card('hand', month === ymd().slice(0, 7) ? 'You have now' : 'At month end', 's3 keep half', onHandCard, () => startBalance(month) == null ? '' : `<button class="ib quiet" data-act="balance" title="Change" aria-label="Change what you have">${ic('edit')}</button>`),
     card('add', 'Add money in or out', 's4', finAdd), card('bars', 'In and out, last 6 months', 's8', barsCard),
-    card('spend', 'Where the money went', 's4', spendCard), card('tx', 'All entries this month', 's8', txCard), card('line', 'Through the month', 'full', lineCard)] }
+    card('spend', 'Where the money went', 's4', spendCard), card('tx', 'All entries this month', 's8', txCard), card('line', 'Through the month', 'full', lineCard),
+    ...(moneySet().track ? [card('track', moneySet().track.cat, 's6', trackCard)] : []), card('hist', 'Month history', moneySet().track ? 's6' : 'full', historyCard)] }
 };
 const MAIN4 = ['week', 'projects', 'jobs', 'notes'];
 let page = 'week';
@@ -3134,7 +3358,7 @@ function render() {
   hideTip(); applyLook(); document.body.dataset.page = page; drawSide(); drawn = page;
   const p = PAGES[page], L = layout(), on = setting('brief', { on: true }).on;
   $('#top').innerHTML = `<div><h1>${p.t}</h1>${p.sub ? `<div class="sub">${p.sub()}</div>` : ''}</div><div class="btns"><button class="btn sm find" data-act="quick">${ic('search')}Search or add <kbd>N</kbd></button>${chip()}${on ? '' : `<button class="btn sm" data-act="brief">Show briefing</button>`}${L.defs.length > 1 ? `<button class="btn sm" data-act="cards">${ic('layout')}Cards</button>` : ''}</div>`;
-  $('#brief').innerHTML = zoneBanner() + briefing();
+  $('#brief').innerHTML = zoneBanner() + notices() + briefing();
   const vis = L.defs.filter(c => !L.hidden.includes(c.id));
   const own = vis.some(c => L.size[c.id]);
   $('#page').innerHTML = `<div class="grid${own ? ' pack' : ''}" data-drop="card">${vis.map(c => { const z = L.size[c.id] || {}; return `<section class="card glass ${c.size}${z.w ? ' sized' : ''}${z.h ? ' tall' : ''}" data-id="${c.id}" data-drag="card"${z.w || z.h ? ` style="${z.w ? `--w:${+z.w};` : ''}${z.h ? `--h:${+z.h}px` : ''}"` : ''}><header class="card-h"><h2 class="label">${esc(c.title)}</h2>${c.actions ? c.actions() : ''}${vis.length > 1 ? `<button class="ib grip" data-grip title="Drag to move this card" aria-label="Drag to move the card ${esc(c.title)}">${ic('grip')}</button>` : ''}</header><div class="card-b${z.h ? ' scroll' : ''}">${c.body()}</div><button class="rs" data-resize title="Drag to resize. Double-click for the normal size." aria-label="Resize the card ${esc(c.title)}: drag, or use the arrow keys"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 5L5 14M14 10l-4 4"/></svg></button></section>`; }).join('') || empty('All cards on this page are hidden. Use Cards at the top to show them again.')}</div>`;
@@ -3275,7 +3499,7 @@ const FORM = {
   task: { name: 'task', label: 'title', fields: () => [{ k: 'title', label: 'Task', req: 1 }, { k: 'due', label: 'Due', type: 'date', quick: 1 }, { k: 'star', label: 'Top task', type: 'toggle' }, { k: 'done', label: 'Done', type: 'toggle' }],
     fix: (v, old) => ({ ...v, doneAt: v.done ? old.doneAt || stamp() : null }) },
   project: { name: 'project', label: 'name', fields: () => [{ k: 'name', label: 'Name', req: 1 }, { k: 'status', label: 'Status', type: 'select', opts: PSTAT, half: 1 }, { k: 'deadline', label: 'Deadline', type: 'date', half: 1 }, { k: 'next', label: 'Next step' }, { k: 'notes', label: 'Notes', type: 'textarea' }] },
-  job: { name: 'job', label: 'company', fields: () => [{ k: 'company', label: 'Company', req: 1, half: 1 }, { k: 'role', label: 'Role', half: 1 }, { k: 'status', label: 'Status', type: 'select', opts: JSTAT, half: 1 }, { k: 'deadline', label: 'Application deadline', type: 'date', half: 1 }, { k: 'applied', label: 'Sent on', type: 'date', half: 1 }, { k: 'followup', label: 'Follow up on', type: 'date', half: 1 }, { k: 'interview', label: 'Interview', type: 'datetime-local', half: 1 }, { k: 'cv', label: 'CV version', ph: 'Sales or IT', half: 1 }, { k: 'contact', label: 'Contact person', ph: 'Name, phone or email' }, { k: 'link', label: 'Link to the job ad' }, { k: 'notes', label: 'Notes', type: 'textarea' }],
+  job: { name: 'job', label: 'company', fields: () => [{ k: 'company', label: 'Company', req: 1, half: 1 }, { k: 'role', label: 'Role', half: 1 }, { k: 'status', label: 'Status', type: 'select', opts: JSTAT, half: 1 }, { k: 'deadline', label: 'Application deadline', type: 'date', half: 1 }, { k: 'applied', label: 'Sent on', type: 'date', half: 1 }, { k: 'followup', label: 'Follow up on', type: 'date', half: 1 }, { k: 'interview', label: 'Interview', type: 'datetime-local', half: 1 }, { k: 'cv', label: 'CV version', ph: 'Sales or IT', half: 1 }, { k: 'contact', label: 'Contact person', ph: 'Name, phone or email' }, { k: 'link', label: 'Link to the job ad' }, { k: 'jobnet', label: 'Uploaded to Jobnet.dk', type: 'toggle' }, { k: 'notes', label: 'Notes', type: 'textarea' }],
     check: v => v.link && !safeUrl(v.link) ? 'The link does not look like a web address.' : '', fix: (v, old) => jobDates({ ...v, quiet: !v.followup && !!old.quiet }) },
   session: { name: 'session', label: 'label', fields: () => [{ k: 'label', label: 'What you worked on' }, { k: 'minutes', label: 'Minutes', type: 'number', min: 1, max: 600, half: 1 }, { k: 'date', label: 'Day', type: 'date', req: 1, half: 1 }] },
   folder: { name: 'folder', label: 'name', fields: () => [{ k: 'name', label: 'Folder name', req: 1, len: 60 }] },
@@ -3514,7 +3738,7 @@ const ACT = {
   thing: el => editItem('note', el.closest('[data-note]').dataset.note),
   got: el => { const id = el.closest('[data-note]').dataset.note, n = get(id)?.data, x = n?.list?.find(y => y.id === el.dataset.i); if (!x) return;
     if (!x.got) burst(el.getBoundingClientRect());
-    commit(() => patch(id, { list: n.list.map(y => y === x ? { ...y, got: y.got ? '' : ymd() } : y) }), `"${short(x.t)}" ${x.got ? 'is on the way again' : 'received'}`); },
+    commit(() => patch(id, { list: n.list.map(y => y === x ? { ...y, got: y.got ? '' : ymd() } : y) }), n.checklist ? '' : `"${short(x.t)}" ${x.got ? 'is on the way again' : 'received'}`); },
   'new-list': () => { if (attBusy.has(ui)) return toast('Still adding a file. Try again in a moment.', { ms: 3000 });
     newItem('note', { text: $('#q-note').value.trim(), files: ui.noteFiles || [], folder: $('#q-folder').value, list: [{}] }, () => { delete ui.drafts['q-note']; ui.noteFiles = []; saveUi(); $('#q-note').value = ''; });
     if ($('#q-note').value.trim() && matchMedia('(hover:hover)').matches) $('dialog .lrow input')?.focus(); },
@@ -3528,6 +3752,17 @@ const ACT = {
   late: el => { const id = el.closest('[data-late]').dataset.late, o = overdue().find(x => x.id === id); if (o) actLate(o, el.dataset.do || 'done', el.getBoundingClientRect()); },
   'late-done': el => ACT.late(el),
   'late-all': () => lateDialog(),
+  'dl-open': el => { const open = el.getAttribute('aria-expanded') === 'true'; dayOpen = open ? '' : el.dataset.d; render(); },
+  'dl-tick': el => { const d = el.dataset.d, k = el.dataset.k, on = !dayData(d)[k]; if (on) burst(el.getBoundingClientRect()); commit(() => dayPatch(d, { [k]: on })); },
+  'dl-free': el => { const d = el.dataset.d, w = monday(d); commit(() => weekPatch(w, { free: weekData(w).free === d ? '' : d })); },
+  'wk-step': el => { const k = el.dataset.k; commit(() => weekPatch(weekStart, { [k]: Math.max(0, (weekData(weekStart)[k] || 0) + +el.dataset.by) })); },
+  'wk-cal': el => { const k = el.dataset.k, cal = weekData(weekStart).cal || {}; if (!cal[k]) burst(el.getBoundingClientRect()); commit(() => weekPatch(weekStart, { cal: { ...cal, [k]: !cal[k] } })); },
+  jobnet: el => { const id = idOf(el), j = get(id)?.data; if (!j) return; if (!j.jobnet) burst(el.getBoundingClientRect()); commit(() => patch(id, { jobnet: !j.jobnet })); },
+  checkin: () => checkinDialog(),
+  miles: () => milesDialog(),
+  'from-template': el => { const n = get(idOf(el))?.data; if (!n) return;
+    commit(() => put('note', { text: `${noteTitle(n)}, uge ${weekNo(ymd())}`, list: (n.list || []).map(x => ({ id: uid(), t: x.t, got: '' })), checklist: true, files: [], folder: noteFolder(n), pin: false, created: new Date().toISOString() }), 'A new copy for this week is made'); },
+  'month-close': () => monthDialog(),
   'mail-done': el => mailDone(el.closest('[data-mail]').dataset.mail, true),
   star: el => { const i = get(idOf(el)); commit(() => patch(i.id, { star: !i.data.star })); },
   'show-done': () => { ui.showDone = !ui.showDone; saveUi(); render(); },

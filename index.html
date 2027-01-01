@@ -1677,10 +1677,10 @@ function mailCard() {
 /* ---------- weekly plan: the daily log ----------
    One "day" item per date (id day-YYYY-MM-DD) and one "week" item per Monday (id wk-YYYY-MM-DD).
    Typed fields are saved without redrawing the page, so nothing jumps while you type. */
-const SALE_FROM = '2027-01-01';   // from this day a sales action takes the place of the job action
+const ENERGY_FROM = '2027-01-01';   // from this day the energy decides how much a day asks
 /* How much a day asks of you follows from its energy (1 to 10, the same number as in the daily log). Not set = a normal day. */
-const dayLevel = d => { const e = d < SALE_FROM ? 0 : +dayData(d).energy || 0; return !e ? 'good' : e <= 3 ? 'low' : e <= 6 ? 'mid' : e <= 8 ? 'good' : 'high'; };
-const DL_MUST = d => [d < SALE_FROM ? ['job', '1 job action'] : ['sale', '1 sales action'], ['ugc', '1 UGC or content block (25 min)'], ...(dayLevel(d) === 'low' ? [] : [['qf', 'QuestFit workout']])];   // a low day has two
+const dayLevel = d => { const e = d < ENERGY_FROM ? 0 : +dayData(d).energy || 0; return !e ? 'good' : e <= 3 ? 'low' : e <= 6 ? 'mid' : e <= 8 ? 'good' : 'high'; };
+const DL_MUST = d => [['job', '1 job action'], ['ugc', '1 UGC or content block (25 min)'], ...(dayLevel(d) === 'low' ? [] : [['qf', 'QuestFit workout']])];   // a low day has two
 const DL_BONUS = [['b830', 'Up at 8:30'], ['light', '15 min daylight before 12'], ['screens', 'Screens off 30 min before bed']];
 const LATE_WAKE = '10:00', GAME_MAX = 120, GAME_FREE = 240;
 let dayOpen = null;   // the day that is unfolded; null = today
@@ -3212,21 +3212,21 @@ function tdMoves(d) {
 function tdIdeas(p) {
   const x = dayData(p.d), C = cats(), from = Math.max(9 * 60, p.d === ymd() ? nowMin() + 1 : 0), taken = [...p.taken, ...(p.win ? [p.win] : [])], out = [];
   const idea = (title, min, skip) => { const g = !skip && gap(taken, from, 21 * 60, min); if (g) { taken.push([g[0], g[0] + min + 15]); out.push({ at: toTime(g[0]), idea: title, end: toTime(g[0] + min) }); } };
+  idea('Job action', 30, x.job || p.list.some(e => catOf(e, C) === 'job'));
   idea('UGC or content block', 25, x.ugc || p.list.some(e => catOf(e, C) === 'ugc'));
   idea('Workout', 45, p.min || x.qf || toDate(p.d).getDay() === 6 || p.list.some(e => /workout|calisthenics|træning|questfit/i.test(e.title)));
-  idea('Extra: the project you care most about', 50, p.level !== 'high');
+  idea('Extra: one more application or UGC block', 50, p.level !== 'high');
   return out;
 }
-const tdMusts = d => { const p = dayPlan(d), call = p.win || (p.target && p.calls < p.target);
-  const sale = p.min ? 'Open one website from your list' : call ? plural(p.target, 'sales call') : 'Rehearse the call script, or check two websites';
-  return [['sale', '1 sales action', sale], ['ugc', '1 UGC or content block', '25 minutes'], ...(p.min ? [] : [['qf', 'QuestFit workout', toDate(d).getDay() === 6 ? 'A planned rest day counts too' : p.level === 'mid' ? 'A short one is enough' : '']])]; };
+const tdMusts = d => { const p = dayPlan(d);
+  return [['job', '1 job action', p.min ? 'A small one, like a CV fix' : 'An application, a follow-up call or a CV fix'], ['ugc', '1 UGC or content block', '25 minutes'], ...(p.min ? [] : [['qf', 'QuestFit workout', toDate(d).getDay() === 6 ? 'A planned rest day counts too' : p.level === 'mid' ? 'A short one is enough' : '']])]; };
 function tdText(p) {
   if (p.min) return ['Easy day', 'Two small things are enough, and the rest can wait. If you are ill, just rest.'];
   const sun = toDate(p.d).getDay() === 0, work = p.shifts.length;
   if (p.closed) return [work ? 'Shift on a holiday' : 'Prep day', `${p.closed}. Most places are closed, so no calls. Get ready for the next ones instead.`];
-  if (work) return [p.win ? 'Calls around work' : sun ? 'Shift and check-in' : 'Shift day', p.win ? 'There is room for calls around your shift.' : `${p.weekend ? 'No calls at the weekend' : p.left ? 'You are at work in calling hours' : 'The calls are done'}, so the sales action is a small one.`];
+  if (work) return [p.win ? 'Calls around work' : sun ? 'Shift and check-in' : 'Shift day', p.win ? 'There is room for calls around your shift.' : `${p.weekend ? 'No calls at the weekend' : p.left ? 'You are at work in calling hours, so no calls' : 'The calls are done'}. The must-dos go before or after work.`];
   if (sun) return ['Check-in day', 'Look at the week that went, then plan the next one.'];
-  return ['Your own day', p.win ? 'No shift, and people are at work. This is the day to build your own thing.' : 'No shift. This is the day to build your own thing.'];
+  return ['Your own day', p.win ? 'No shift, and people are at work. Call in the window, and do the job action and UGC around it.' : 'No shift. Job action and UGC first, then the day is yours.'];
 }
 const EN_TEXT = { low: 'Two small things, no calls', mid: 'A lighter day, 2 calls at most', good: 'A normal day', high: 'A strong day, with room for extra' };
 const enText = e => e ? `${e} of 10. ${EN_TEXT[e <= 3 ? 'low' : e <= 6 ? 'mid' : e <= 8 ? 'good' : 'high']}` : 'Slide to your energy, and the day follows';
@@ -3256,7 +3256,7 @@ function tdWorkCard() {
 function tdCallCard() {
   const d = tdShown(), p = dayPlan(d), link = safeUrl(tdSet().link || 'x:'), rest = p.min && !p.calls;
   const next = p.win ? '' : Array.from({ length: 6 }, (_, i) => dayPlan(addDays(d, i + 1))).find(q => q.win);
-  return `<div class="big">${rest ? 'Skipped' : p.win ? tdRange(p.win) : 'None'}</div><p>${rest ? 'The calls wait for your next good day.' : p.calls && p.calls >= p.target ? 'Done for today. Well done' : p.win ? `Time for ${plural(p.target - p.calls, p.calls ? 'more call' : 'call')}` : esc(p.why)}${next && !rest ? `. Next: ${fmt(next.d, { weekday: 'long' })} at ${toTime(next.win[0])}` : ''}</p>
+  return `<div class="big">${rest ? 'Skipped' : p.win ? tdRange(p.win) : 'None'}</div><p>${rest ? 'The calls wait for your next good day.' : p.calls && p.calls >= p.target ? 'Done for today. Well done' : p.win ? `Extra: ${plural(p.target - p.calls, p.calls ? 'more call' : 'call')}` : esc(p.why)}${next && !rest ? `. Next: ${fmt(next.d, { weekday: 'long' })} at ${toTime(next.win[0])}` : ''}</p>
     ${d === ymd() && (p.win || p.calls) ? `<div class="row td-count"><button type="button" class="ib" id="td-less" data-act="td-call" data-by="-1" aria-label="One call less" ${p.calls ? '' : 'disabled'}>−</button><b>${plural(p.calls, 'call')} made</b><small>${weekStats(monday(d)).calls} of ${tdSet().goal} this week</small><button type="button" class="ib" id="td-more" data-act="td-call" data-by="1" aria-label="One call more">${ic('plus')}</button></div>` : ''}${link ? `<p><a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">Open your call list</a></p>` : ''}`;
 }
 function tdMustCard() {
@@ -3940,8 +3940,8 @@ const ACT = {
   'td-set': () => tdForm(),
   'td-open': () => { tdDay = null; go('today'); },
   'td-checkin': () => { weekStart = monday(tdShown()); checkinDialog(); },
-  'td-call': el => { const d = ymd(), x = dayData(d), calls = Math.max(0, (x.calls || 0) + +el.dataset.by), goal = dayPlan(d).target, sale = calls >= goal && goal > 0;
-    if (sale && !x.sale) burst(el.getBoundingClientRect()); commit(() => dayPatch(d, { calls, ...(sale ? { sale } : {}) })); },
+  'td-call': el => { const d = ymd(), x = dayData(d), calls = Math.max(0, (x.calls || 0) + +el.dataset.by), goal = dayPlan(d).target, full = goal > 0 && calls >= goal && (x.calls || 0) < goal;
+    if (full) burst(el.getBoundingClientRect()); commit(() => dayPatch(d, { calls })); },
   'td-move': el => { const id = idOf(el), to = tdMoves(tdShown()).find(c => c.e.id === id)?.to, e = thing({ kind: 'event', id }); if (!to) return toast('There is no free time for it in the next week.');
     const time = { start: to.start, end: to.end }, msg = `Moved to ${relDay(to.date)} ${to.start}`;
     if (id.startsWith('g:')) return gMove(id, to.date, { time, msg }); commit(() => patch(id, { date: to.date, ...time, ...(e.endDate ? { endDate: to.date } : {}) }), msg); },

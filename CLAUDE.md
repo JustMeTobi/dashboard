@@ -136,7 +136,8 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - A shift is a block in a calendar whose name has a shift word, or whose own title starts with one. The words, travel time, weekly call goal and call list link are the synced setting `set-today`. Employers' names stay out of the code.
 - Calls: weekdays 10 to 15, not on `closedDay()` (Danish holidays, worked out from Easter), not within travel time of a shift. At most 3 a day until the weekly goal is met.
 - `tdMoves` gives each clash its own new time and keeps the call window free. `tdIdeas` are suggestions on the timeline and are never saved.
-- The `day` item also has `sale` (sales action), and `calls` (number made). The energy slider writes the same `energy` as the daily log, and `dayLevel()` turns it into low (1 to 3: two small must-dos, no calls), mid, good or high; not set is a normal day. From `SALE_FROM` the sales action replaces the job action; older days keep theirs.
+- The must-dos are the owner's weekly plan: 1 job action, 1 UGC or content block, a workout. The job action is there every day, because a full-time job comes first. Sales calls are an extra, only in the call window card, and never take a must-do's place.
+- The `day` item also has `calls` (number made); `sale` is left over from 1 January 2027 and no longer used. The energy slider writes the same `energy` as the daily log, and `dayLevel()` turns it into low (1 to 3: two small must-dos, no calls), mid, good or high; not set is a normal day. Energy counts from `ENERGY_FROM`.
 - Nothing is shown twice (the owner asked): Today = this day, This Week = the calendar, goals and daily log. Today's must-dos and energy are set only on Today, the off-course warning is only on This Week, and the briefing is one line that leaves out what Today shows.
 - Still to build: calls from Leadradar, a morning plan and a Sunday review, notes Claude keeps, a vision board.
 

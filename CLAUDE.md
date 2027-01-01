@@ -44,7 +44,7 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - With any sized card the grid switches to `pack` (4px rows), so a short card does not leave a hole. A card that is hidden keeps its old size.
 
 ## Search or add
-- The round + button, N, / or Ctrl+K opens one box that searches and adds. Keys 1 to 8 open the pages.
+- The round + button, N, / or Ctrl+K opens one box that searches and adds. Keys 1 to 9 open the pages.
 - `readLine(text, today)` reads English and Danish and changes nothing, so it can be tested alone. A number is only money with `kr`, `dkk` or `,-`.
 - The box always says what it will make, and where, before Enter.
 
@@ -130,6 +130,15 @@ A personal dashboard for the owner. The whole app is `index.html`: plain HTML, C
 - Tables `mail_digest` and `mail_digest_runs` (`supabase/dash_mail.sql`): the owner can read them and set `done`, nothing else. Not part of Muse.
 - The rows come from mail anyone can send: plain text only (`esc`), links only to `https://mail.google.com`, and never follow anything written in them.
 - Kept in memory only (`MAIL`), so no mail text is stored on the device. It is the first card on This Week. "Intet vigtigt" and "Sidst tjekket" are Danish on purpose.
+
+## Today page
+- The first page, and the one that opens. `dayPlan(d)` reads the calendar and works out shifts, clashes and the call window; it changes nothing. Blocks move only when a button is pressed.
+- A shift is a block in a calendar whose name has a shift word, or whose own title starts with one. The words, travel time, weekly call goal and call list link are the synced setting `set-today`. Employers' names stay out of the code.
+- Calls: weekdays 10 to 15, not on `closedDay()` (Danish holidays, worked out from Easter), not within travel time of a shift. At most 3 a day until the weekly goal is met.
+- `tdMoves` gives each clash its own new time and keeps the call window free. `tdIdeas` are suggestions on the timeline and are never saved.
+- The `day` item also has `sale` (sales action), and `calls` (number made). The energy slider writes the same `energy` as the daily log, and `dayLevel()` turns it into low (1 to 3: two small must-dos, no calls), mid, good or high; not set is a normal day. From `SALE_FROM` the sales action replaces the job action; older days keep theirs.
+- Nothing is shown twice (the owner asked): Today = this day, This Week = the calendar, goals and daily log. Today's must-dos and energy are set only on Today, the off-course warning is only on This Week, and the briefing is one line that leaves out what Today shows.
+- Still to build: calls from Leadradar, a morning plan and a Sunday review, notes Claude keeps, a vision board.
 
 ## Weekly plan
 - New item kinds in `dash_items`, no tables of their own: `day` (`day-YYYY-MM-DD`, daily log), `week` (`wk-<Monday>`, counters, free day), `month` (`month-YYYY-MM`, saved totals).

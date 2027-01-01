@@ -900,6 +900,41 @@ body.has-pbar #toasts{bottom:calc(34px + var(--pbar-h))}
 /* the narrowest phones: the menu is two lines high there */
 @media (max-width:360px){.fab,.pbar{bottom:calc(98px + env(safe-area-inset-bottom))} body.has-pbar main{padding-bottom:calc(132px + var(--pbar-h) + env(safe-area-inset-bottom))} body.has-pbar #toasts{bottom:calc(110px + var(--pbar-h) + env(safe-area-inset-bottom))}}
 
+/* ---------- Today ---------- */
+.card.tone.t-cream{background:var(--cream);border-color:transparent}.card.tone.t-mint{background:var(--mint);border-color:transparent}.card.tone.t-coral{background:var(--coral);border-color:transparent}
+.td-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.td-days button{display:grid;justify-items:center;gap:1px;padding:9px 2px 10px;border-radius:var(--r-m);border:1px solid var(--line-soft);background:var(--glass-2);font-size:13px;color:var(--ink-2)}
+.td-days button:hover{border-color:var(--line-2)}
+.td-days b{font:600 21px/1.2 var(--display);color:var(--ink)}
+.td-days i{width:7px;height:7px;margin-top:4px;border-radius:50%;background:var(--track)}
+.td-days i.go{background:var(--mint)}.td-days i.hot{background:var(--coral)}
+.td-days [aria-pressed=true]{border-color:var(--accent-line);background:var(--accent-soft)}
+.td-head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-top:20px}
+.td-head>div{flex:1 1 280px;min-width:0}
+.td-head h3{margin:0 0 4px;font:600 clamp(28px,3.4vw,40px)/1.08 var(--display);letter-spacing:-.03em}
+.td-head p{margin:0;color:var(--ink-2)}
+.td-en{display:grid;grid-template-columns:auto minmax(120px,340px) minmax(0,1fr);gap:6px 16px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--line-soft)}
+.td-en label{font-weight:600}.td-en input{width:100%;min-height:32px}.td-en output{font-size:14px;color:var(--ink-2)}
+@media (max-width:760px){.td-en{grid-template-columns:1fr}}
+.td-note{margin:14px 0 0}
+.td3 .big{font-size:clamp(25px,2.5vw,38px);white-space:nowrap}
+.td3 .card-b>p{margin:7px 0 0;font-size:14px;color:var(--ink-2)}
+.td-count{gap:8px;margin-top:10px}.td-count .ib:disabled{opacity:.4;cursor:default}
+.td-must{display:grid;gap:6px}.td-must .dl-tick{min-height:42px}.td-must b{display:block}.td-must small{display:block;color:var(--ink-2);font-size:13px}.td-must .dot{flex:none;margin:0 7px}
+.td-clash{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.td-clash li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.td-clash li>div{flex:1 1 240px;min-width:0}.td-clash b{display:block;overflow-wrap:anywhere}.td-clash small{font-size:13px;color:var(--ink-2)}.td-clash .row{gap:8px;flex-wrap:wrap}
+.td-row{display:grid;grid-template-columns:58px 22px minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line-soft)}
+.td-row:first-child{border:0}
+.td-row time{font-size:14px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.td-row b{display:block;overflow-wrap:anywhere}.td-row small{font-size:13px;color:var(--ink-3)}
+.td-row.done b{color:var(--ink-3);text-decoration:line-through}
+.td-dot{width:10px;height:10px;border-radius:50%;justify-self:center;background:var(--cream)}.td-row.idea .td-dot{background:var(--mint)}
+.meter i.c-call{background:var(--accent)}
+@media (min-width:1000px){.td3:not(.sized){grid-column:span 4}}
+@media (min-width:761px) and (max-width:999px){.td3[data-id=td-must]:not(.sized){grid-column:1/-1}}
+@media (max-width:760px){.td-days{gap:5px}.td-days button{border-radius:var(--r-s);font-size:12px}}
+
 /* ---------- motion ---------- */
 dialog[open]{animation:dlg-in .3s cubic-bezier(.2,.8,.2,1)}
 dialog[open]::backdrop{animation:fade .3s}
@@ -952,6 +987,7 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 const P = {
+  today: '<circle cx="12" cy="12" r="3.8"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>',
   week: '<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14.5l2 2 4-4"/>',
   quest: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.500-1.800-7.500-5.200-7.500-9.800V5.800z"/><path d="M12.800 7.500l-3 5h4.400l-3 4.500"/>',
   projects: '<rect x="3.500" y="4" width="4.800" height="16" rx="1.800"/><rect x="9.700" y="4" width="4.800" height="10" rx="1.800"/><rect x="15.900" y="4" width="4.800" height="13" rx="1.800"/>',
@@ -1641,7 +1677,10 @@ function mailCard() {
 /* ---------- weekly plan: the daily log ----------
    One "day" item per date (id day-YYYY-MM-DD) and one "week" item per Monday (id wk-YYYY-MM-DD).
    Typed fields are saved without redrawing the page, so nothing jumps while you type. */
-const DL_MUST = [['job', '1 job action'], ['ugc', '1 UGC or content block (25 min)'], ['qf', 'QuestFit workout']];
+const SALE_FROM = '2027-01-01';   // from this day a sales action takes the place of the job action
+/* How much a day asks of you follows from its energy (1 to 10, the same number as in the daily log). Not set = a normal day. */
+const dayLevel = d => { const e = d < SALE_FROM ? 0 : +dayData(d).energy || 0; return !e ? 'good' : e <= 3 ? 'low' : e <= 6 ? 'mid' : e <= 8 ? 'good' : 'high'; };
+const DL_MUST = d => [d < SALE_FROM ? ['job', '1 job action'] : ['sale', '1 sales action'], ['ugc', '1 UGC or content block (25 min)'], ...(dayLevel(d) === 'low' ? [] : [['qf', 'QuestFit workout']])];   // a low day has two
 const DL_BONUS = [['b830', 'Up at 8:30'], ['light', '15 min daylight before 12'], ['screens', 'Screens off 30 min before bed']];
 const LATE_WAKE = '10:00', GAME_MAX = 120, GAME_FREE = 240;
 let dayOpen = null;   // the day that is unfolded; null = today
@@ -1652,10 +1691,10 @@ const weekPatch = (w, part) => put('week', { ...weekData(w), week: w, ...part },
 const lateWake = x => !!x.wake && x.wake > LATE_WAKE;
 const gameLimit = d => weekData(monday(d)).free === d ? GAME_FREE : GAME_MAX;
 function daySum(d) {
-  const x = dayData(d), n = DL_MUST.filter(([k]) => x[k]).length, parts = [];
+  const x = dayData(d), must = DL_MUST(d), n = must.filter(([k]) => x[k]).length, parts = [];
   if (x.wake) parts.push(`<span class="${lateWake(x) ? 'hot' : ''}">Up ${esc(x.wake)}</span>`);
   if (x.energy) parts.push(`<span>Energy ${+x.energy}</span>`);
-  parts.push(`<span>${n}/3</span>`);
+  parts.push(`<span>${n}/${must.length}</span>`);
   if (x.game != null) parts.push(`<span class="${x.game > gameLimit(d) ? 'hot' : ''}">Gaming ${+x.game} min</span>`);
   if (weekData(monday(d)).free === d) parts.push('<span class="tag go">Fridag</span>');
   return parts.join('');
@@ -1669,9 +1708,9 @@ function dayLogCard() {
     ${on ? `<div class="dl-b">
       <label class="f"><span>Woke up at</span><input type="time" id="${id('wake')}" data-dl="wake" data-d="${d}" value="${esc(x.wake || '')}" class="${lateWake(x) ? 'bad' : ''}"></label>
       <label class="f"><span>Gaming and anime, minutes</span><input type="number" inputmode="numeric" min="0" max="1440" step="5" id="${id('game')}" data-dl="game" data-d="${d}" value="${x.game ?? ''}"></label>
-      <label class="f dl-wide"><span>Energy <output id="${id('en-out')}">${x.energy ? +x.energy + ' of 10' : 'not set'}</output></span><input type="range" min="1" max="10" id="${id('energy')}" data-dl="energy" data-d="${d}" value="${+x.energy || 5}"></label>
+      ${d === t ? '' : `<label class="f dl-wide"><span>Energy <output id="${id('en-out')}">${x.energy ? +x.energy + ' of 10' : 'not set'}</output></span><input type="range" min="1" max="10" id="${id('energy')}" data-dl="energy" data-d="${d}" value="${+x.energy || 5}"></label>`}
       <label class="f dl-wide"><span>When was I most tired?</span><input id="${id('tired')}" data-dl="tired" data-d="${d}" maxlength="120" value="${esc(x.tired || '')}" autocomplete="off"></label>
-      <div><div class="label">Non-negotiables</div>${DL_MUST.map(tick).join('')}</div>
+      <div><div class="label">Non-negotiables</div>${d === t ? '<button type="button" class="btn sm" data-act="td-open">These and your energy are on Today</button>' : DL_MUST(d).map(tick).join('')}</div>
       <div><div class="label">Bonus</div>${DL_BONUS.map(tick).join('')}</div>
       <div class="dl-wide row"><span>Fridag (gaming limit 4 hours)</span><button type="button" class="switch" role="switch" id="${id('free')}" data-act="dl-free" data-d="${d}" aria-checked="${free}" aria-label="Fridag"></button></div>
     </div>` : ''}</section>`;
@@ -1706,7 +1745,7 @@ const sentIn = w => all('job').filter(j => isSent(j) && j.applied >= w && j.appl
 function weekStats(w) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(w, i)), log = days.map(d => ({ d, ...dayData(d) })), x = weekData(w), sent = sentIn(w);
   const gamed = log.filter(l => l.game != null), rated = log.filter(l => l.energy), low = Math.min(...rated.map(l => l.energy));
-  return { sent, apps: sent.filter(j => j.jobnet).length, waiting: sent.filter(j => !j.jobnet).length,
+  return { sent, calls: log.reduce((a, l) => a + (l.calls || 0), 0), apps: sent.filter(j => j.jobnet).length, waiting: sent.filter(j => !j.jobnet).length,
     ugc: log.filter(l => l.ugc).length + (x.ugcExtra || 0), briefs: x.briefs || 0, samples: x.samples || 0, videos: x.videos || 0,
     cal: CAL_DAYS.filter(([k]) => x.cal?.[k]).length, qf: log.filter(l => l.qf).length,
     over: gamed.filter(l => l.game > gameLimit(l.d)).length, game: gamed.length ? Math.round(gamed.reduce((a, l) => a + l.game, 0) / gamed.length) : null,
@@ -1726,7 +1765,7 @@ function offCourse(w, today = ymd()) {
 }
 function offBanner() {
   const why = page === 'week' ? offCourse(weekStart) : []; if (!why.length) return '';
-  return `<section class="pz tone off" aria-label="Off course">${ic('alert')}<div class="pz-text"><div class="label">Off course</div><b>Minimum-uge: 1 jobhandling + 1 UGC-blok hver dag</b><small>${why.join(' · ')}</small></div></section>`;
+  return `<section class="pz tone off" aria-label="Off course">${ic('alert')}<div class="pz-text"><div class="label">Off course</div><b>Minimum-uge: 1 salgshandling + 1 UGC-blok hver dag</b><small>${why.join(' · ')}</small></div></section>`;
 }
 function countsCard() {
   const s = weekStats(weekStart), x = weekData(weekStart);
@@ -1736,6 +1775,7 @@ function countsCard() {
   const list = s.sent.map(j => `<div class="dl-tick" data-id="${esc(j.id)}"><button type="button" class="check" data-act="jobnet" aria-pressed="${!!j.jobnet}" aria-label="Uploaded to Jobnet.dk: ${esc(j.company)}">${ic('check')}</button><span>${esc(j.company)} <small class="muted">${j.jobnet ? 'uploaded to Jobnet.dk' : 'not on Jobnet.dk yet'}</small></span></div>`).join('');
   return `<div class="wk">
     <div>${rowOf('Job applications', `${s.apps}/4`, s.apps, 4, '', 'c-job')}${list}<div class="wk-add">${add('job', 'Add application', 'data-status="applied"')}</div></div>
+    ${rowOf('Sales calls', `${s.calls}/${tdSet().goal}`, s.calls, tdSet().goal, '', 'c-call')}
     ${rowOf('UGC blocks', `${s.ugc}/3 <small class="muted">goal 5</small>`, s.ugc, 5, step('ugcExtra', 'UGC blocks'), 'c-ugc')}
     ${WK.map(([k, name, goal]) => rowOf(name, `${s[k]}/${goal}${k === 'videos' && s[k] > goal ? ' <span class="tag hot">Max 3</span>' : ''}`, s[k], goal, step(k, name))).join('')}
     <div class="wk-row" data-row="Calisthenics"><div class="row"><span class="wk-name">Calisthenics</span><b>${s.cal}/3</b></div>${CAL_DAYS.map(([k, name]) => `<div class="dl-tick"><button type="button" class="check" data-act="wk-cal" data-k="${k}" aria-pressed="${!!x.cal?.[k]}" aria-label="Calisthenics ${name}">${ic('check')}</button><span>${name}</span></div>`).join('')}</div></div>`;
@@ -1745,7 +1785,7 @@ function checkinText(w) {
   const s = weekStats(w), dayName = d => toDate(d).toLocaleDateString('da-DK', { weekday: 'long' });
   const low = s.low.map(l => dayName(l.d) + (l.tired ? ` (${l.tired})` : '')).join(', ');
   const tired = s.tired.map(l => `${dayName(l.d)}: ${l.tired}`).join('; ');
-  return [`Søndags-check-in, uge ${weekNo(w)}`, '',
+  return [`Søndags-check-in, uge ${weekNo(w)}`, '', `Salgsopkald: ${s.calls} af målet ${tdSet().goal}`,
     `1. Ansøgninger sendt: ${s.sent.length} (uploadet til Jobnet.dk: ${s.apps} af målet 4)`,
     `2. UGC-blokke, samples, briefs: ${s.ugc} ${s.ugc === 1 ? 'blok' : 'blokke'}, ${s.samples} samples, ${s.briefs} briefs`,
     `3. Content-videoer postet: ${s.videos}`,
@@ -3097,7 +3137,157 @@ function spPlay(el) {
 }
 
 /* ---------- pages ---------- */
+/* ============================================================
+   Today: one day at a time, planned around your shifts.
+   dayPlan() only reads and works things out, so it can be tested on its own. Nothing moves before you press a button.
+   ============================================================ */
+const TD = { words: 'workfeed, vagt, shift', travel: 60, goal: 5, link: '' };   // synced setting "today"
+const CALL_FROM = 10 * 60, CALL_TO = 15 * 60, CALL_MIN = 30, CALL_MAX = 90, CALL_DAY = { low: 1, mid: 2, good: 3, high: 5 };   // calls a day by energy
+const tdSet = () => setting('today', TD);
+let tdDay = null;   // the day that is shown; null = today
+const tdShown = () => { const t = ymd(); return tdDay && tdDay >= t && tdDay <= addDays(t, 6) ? tdDay : t; };
+
+/* Danish public holidays and the days shops and tradesmen are normally closed. Worked out, so Google is not needed. */
+function closedDay(d) {
+  const fixed = { '01-01': "New Year's Day", '06-05': 'Constitution Day', '12-24': 'Christmas Eve', '12-25': 'Christmas Day', '12-26': 'Boxing Day', '12-31': "New Year's Eve" }[d.slice(5)];
+  if (fixed) return fixed;
+  const y = +d.slice(0, 4), a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+  const easter = `${y}-${pad(Math.floor(n / 31))}-${pad(n % 31 + 1)}`, off = Math.round((toDate(d) - toDate(easter)) / 864e5);
+  return { '-3': 'Maundy Thursday', '-2': 'Good Friday', 0: 'Easter Sunday', 1: 'Easter Monday', 39: 'Ascension Day', 49: 'Whit Sunday', 50: 'Whit Monday' }[off] || '';
+}
+/* A shift is a timed block in a calendar with one of your shift words in its name, or whose own title starts with one. */
+function isShift(e, words = tdSet().words) {
+  if (!e.start || e.info || e.skip) return false;
+  const name = e.g ? String(gMine()?.calendars?.find(c => c.id === e.cal)?.name || '').toLowerCase() : '', title = String(e.title).toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '');
+  return String(words).toLowerCase().split(',').map(w => w.trim()).filter(Boolean).some(w => name.includes(w) || (title.startsWith(w) && !/^[\p{L}\p{N}]/u.test(title.slice(w.length))));
+}
+const spanOf = e => { const [a, b] = span(e); return [a, (e.endDate || e.date) > e.date || b < a ? 24 * 60 : b]; };   // a block past midnight fills the rest of the day
+const hits = (a, b) => a[0] < b[1] && b[0] < a[1];
+/* the first free stretch of at least `min` minutes between from and to */
+function gap(taken, from, to, min) {
+  let at = Math.ceil(from / 15) * 15;
+  while (at + min <= to) {
+    const hit = taken.filter(t => hits([at, at + min], t)); if (!hit.length) break;
+    at = Math.ceil(Math.max(...hit.map(t => t[1])) / 15) * 15;
+  }
+  return at + min > to ? null : [at, Math.min(to, ...taken.filter(t => t[0] >= at).map(t => t[0]))];
+}
+function dayPlan(d, now = d === ymd() ? nowMin() : 0) {
+  const set = tdSet(), list = eventsOn(d).filter(e => !e.info && !e.skip), timed = list.filter(e => e.start), shifts = timed.filter(e => isShift(e, set.words)), own = timed.filter(e => !shifts.includes(e));
+  const away = shifts.map(e => { const [a, b] = spanOf(e); return [a - set.travel, b + set.travel]; }), taken = [...away, ...own.map(spanOf)];
+  const level = dayLevel(d), calls = dayData(d).calls || 0, left = Math.max(0, set.goal - weekStats(monday(d)).calls), closed = closedDay(d), weekend = [0, 6].includes(toDate(d).getDay());
+  let win = null, why = '';
+  if (closed) why = closed; else if (weekend) why = 'Weekend'; else if (!left) why = `All ${set.goal} calls are made this week`; else if (now > CALL_TO - CALL_MIN) why = 'Over for today';
+  else {
+    const g = gap(taken, Math.max(now, CALL_FROM), CALL_TO, CALL_MIN);
+    if (g) win = [g[0], Math.min(g[1], g[0] + CALL_MAX)]; else why = shifts.length ? 'No room around your shift' : 'The day is full';
+  }
+  const clash = [], seen = new Set();
+  shifts.forEach((e, i) => { const o = shifts.slice(0, i).find(x => hits(spanOf(x), spanOf(e))); if (o) clash.push({ e, two: true, why: `Overlaps your other shift, ${o.start}–${o.end}` }); });
+  for (const e of own) {
+    const k = e.title.trim().toLowerCase(), twice = seen.has(k); seen.add(k);
+    if (e.done) continue;
+    if (shifts.some(s => hits(spanOf(s), spanOf(e)))) clash.push({ e, why: 'You are at work then' }); else if (twice) clash.push({ e, twice, why: 'It is in your calendar twice this day' });
+  }
+  return { d, list, shifts, taken, win, why, clash, closed, weekend, calls, left, target: win || calls ? Math.min(CALL_DAY[level], left + calls) : 0, level, min: level === 'low' };
+}
+/* Where a block that clashes could go instead: later the same day, else the next six days. Calling time is kept free. */
+function newSlot(e, also = [], d = e.date, now = nowMin()) {   // also: places already promised to other blocks
+  const [a, b] = spanOf(e), long = Math.max(15, b - a), t = ymd();
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(d, i), p = dayPlan(day), mine = p.list.filter(x => x.start && x.id !== e.id && !p.shifts.includes(x)).map(spanOf);
+    const travel = tdSet().travel, busy = [...mine, ...p.shifts.map(s => { const [x, y] = spanOf(s); return [x - travel, y + travel]; }), ...(p.win ? [p.win] : []), ...also.filter(x => x.date === day).map(span)];
+    const g = gap(busy, Math.max(9 * 60, day === t ? now + 1 : 0), 21 * 60 + 30, long);
+    if (g) return { date: day, start: toTime(g[0]), end: toTime(g[0] + long) };
+  }
+  return null;
+}
+/* every clash on a day with its own new place, so two blocks are never sent to the same time */
+function tdMoves(d) {
+  const to = [];
+  return dayPlan(d).clash.map(c => { const at = c.two || c.twice || (c.e.g && !c.e.edit) ? null : newSlot(c.e, to); if (at) to.push(at); return { ...c, to: at }; });
+}
+/* Times for the must-dos that are not in the calendar. Suggestions only, nothing is saved. */
+function tdIdeas(p) {
+  const x = dayData(p.d), C = cats(), from = Math.max(9 * 60, p.d === ymd() ? nowMin() + 1 : 0), taken = [...p.taken, ...(p.win ? [p.win] : [])], out = [];
+  const idea = (title, min, skip) => { const g = !skip && gap(taken, from, 21 * 60, min); if (g) { taken.push([g[0], g[0] + min + 15]); out.push({ at: toTime(g[0]), idea: title, end: toTime(g[0] + min) }); } };
+  idea('UGC or content block', 25, x.ugc || p.list.some(e => catOf(e, C) === 'ugc'));
+  idea('Workout', 45, p.min || x.qf || toDate(p.d).getDay() === 6 || p.list.some(e => /workout|calisthenics|træning|questfit/i.test(e.title)));
+  idea('Extra: the project you care most about', 50, p.level !== 'high');
+  return out;
+}
+const tdMusts = d => { const p = dayPlan(d), call = p.win || (p.target && p.calls < p.target);
+  const sale = p.min ? 'Open one website from your list' : call ? plural(p.target, 'sales call') : 'Rehearse the call script, or check two websites';
+  return [['sale', '1 sales action', sale], ['ugc', '1 UGC or content block', '25 minutes'], ...(p.min ? [] : [['qf', 'QuestFit workout', toDate(d).getDay() === 6 ? 'A planned rest day counts too' : p.level === 'mid' ? 'A short one is enough' : '']])]; };
+function tdText(p) {
+  if (p.min) return ['Easy day', 'Two small things are enough, and the rest can wait. If you are ill, just rest.'];
+  const sun = toDate(p.d).getDay() === 0, work = p.shifts.length;
+  if (p.closed) return [work ? 'Shift on a holiday' : 'Prep day', `${p.closed}. Most places are closed, so no calls. Get ready for the next ones instead.`];
+  if (work) return [p.win ? 'Calls around work' : sun ? 'Shift and check-in' : 'Shift day', p.win ? 'There is room for calls around your shift.' : `${p.weekend ? 'No calls at the weekend' : p.left ? 'You are at work in calling hours' : 'The calls are done'}, so the sales action is a small one.`];
+  if (sun) return ['Check-in day', 'Look at the week that went, then plan the next one.'];
+  return ['Your own day', p.win ? 'No shift, and people are at work. This is the day to build your own thing.' : 'No shift. This is the day to build your own thing.'];
+}
+const EN_TEXT = { low: 'Two small things, no calls', mid: 'A lighter day, 2 calls at most', good: 'A normal day', high: 'A strong day, with room for extra' };
+const enText = e => e ? `${e} of 10. ${EN_TEXT[e <= 3 ? 'low' : e <= 6 ? 'mid' : e <= 8 ? 'good' : 'high']}` : 'Slide to your energy, and the day follows';
+function tdEnergy(d) {
+  const e = +dayData(d).energy || 0;
+  return `<div class="td-en"><label for="td-energy">My energy now</label><input type="range" min="1" max="10" id="td-energy" value="${e || 7}" aria-describedby="td-en-out" aria-valuetext="${enText(e)}"><output id="td-en-out" for="td-energy">${enText(e)}</output></div>`;
+}
+/* the text follows the slider; the day is planned again when you let go */
+function enSave(el) { const v = clamp(Math.round(+el.value), 1, 10), d = ymd(); if (+dayData(d).energy !== v) commit(() => dayPatch(d, { energy: v })); }
+document.addEventListener('input', e => { if (e.target.id === 'td-energy') { $('#td-en-out').textContent = enText(+e.target.value); e.target.setAttribute('aria-valuetext', enText(+e.target.value)); } });
+document.addEventListener('change', e => { if (e.target.id === 'td-energy') enSave(e.target); });
+document.addEventListener('click', e => { if (e.target.id === 'td-energy' && !dayData(ymd()).energy) enSave(e.target); });   // a tap where it already stands
+function tdDaysCard() {
+  const t = ymd(), d = tdShown(), p = dayPlan(d), [title, why] = tdText(p);
+  return `<div class="td-days" role="group" aria-label="Pick a day">${Array.from({ length: 7 }, (_, i) => addDays(t, i)).map(x => { const q = dayPlan(x), note = q.clash.length ? 'has a clash' : q.win ? 'has time for calls' : '';
+    return `<button type="button" id="td-${x}" data-act="td-day" data-d="${x}" aria-pressed="${x === d}" aria-label="${fmt(x, { weekday: 'long', day: 'numeric', month: 'long' })}${note ? ', ' + note : ''}"><span>${x === t ? 'Today' : fmt(x, { weekday: 'short' })}</span><b>${toDate(x).getDate()}</b><i class="${q.clash.length ? 'hot' : q.win ? 'go' : ''}"></i></button>`; }).join('')}</div>
+    <div class="td-head"><div><h3>${title}</h3><p>${esc(why)}</p></div>${toDate(d).getDay() === 0 ? '<button type="button" class="btn" data-act="td-checkin">Søndags-check-in</button>' : ''}</div>
+    ${d === t ? tdEnergy(d) : ''}
+    ${gOn() ? '' : `<p class="muted small td-note">Your shifts come from Google Calendar, and it is not connected here. ${gButton()}</p>`}`;
+}
+const tdRange = ([a, b]) => toTime(a) + '–' + toTime(Math.min(b, 1439));
+function tdWorkCard() {
+  const p = dayPlan(tdShown()), s = p.shifts;
+  if (!s.length) return `<div class="big">Off</div><p>${esc(p.closed || 'No shift this day')}</p>`;
+  return s.map(e => `<div class="big">${tdRange(spanOf(e))}</div>`).join('') + `<p>${p.clash.some(c => c.two) ? 'These shifts overlap' : `Leave around ${toTime(Math.max(0, spanOf(s[0])[0] - tdSet().travel))}`}</p>`;
+}
+function tdCallCard() {
+  const d = tdShown(), p = dayPlan(d), link = safeUrl(tdSet().link || 'x:'), rest = p.min && !p.calls;
+  const next = p.win ? '' : Array.from({ length: 6 }, (_, i) => dayPlan(addDays(d, i + 1))).find(q => q.win);
+  return `<div class="big">${rest ? 'Skipped' : p.win ? tdRange(p.win) : 'None'}</div><p>${rest ? 'The calls wait for your next good day.' : p.calls && p.calls >= p.target ? 'Done for today. Well done' : p.win ? `Time for ${plural(p.target - p.calls, p.calls ? 'more call' : 'call')}` : esc(p.why)}${next && !rest ? `. Next: ${fmt(next.d, { weekday: 'long' })} at ${toTime(next.win[0])}` : ''}</p>
+    ${d === ymd() && (p.win || p.calls) ? `<div class="row td-count"><button type="button" class="ib" id="td-less" data-act="td-call" data-by="-1" aria-label="One call less" ${p.calls ? '' : 'disabled'}>−</button><b>${plural(p.calls, 'call')} made</b><small>${weekStats(monday(d)).calls} of ${tdSet().goal} this week</small><button type="button" class="ib" id="td-more" data-act="td-call" data-by="1" aria-label="One call more">${ic('plus')}</button></div>` : ''}${link ? `<p><a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">Open your call list</a></p>` : ''}`;
+}
+function tdMustCard() {
+  const d = tdShown(), x = dayData(d), l = tdMusts(d), n = l.filter(([k]) => x[k]).length, can = d === ymd();
+  return `<div class="td-must">${l.map(([k, name, more]) => `<div class="dl-tick">${can ? `<button type="button" class="check" id="td-m-${k}" data-act="dl-tick" data-k="${k}" data-d="${d}" aria-pressed="${!!x[k]}" aria-label="${name}">${ic('check')}</button>` : '<i class="dot"></i>'}<span><b>${name}</b>${more ? `<small>${more}</small>` : ''}</span></div>`).join('')}</div>${can ? `<p class="muted small">${n === l.length ? 'All done. The day counts.' : `${n} of ${l.length} done`}</p>` : ''}`;
+}
+function tdClashCard() {
+  return `<ul class="td-clash">${tdMoves(tdShown()).map(({ e, why, two, to }) => `<li data-id="${esc(e.id)}"><div><b>${esc(e.start)} ${esc(e.title)}</b><small>${esc(why)}</small></div>${two ? '<small>Ask a colleague to take one of them</small>' : `<span class="row">${to ? `<button type="button" class="btn sm pri" data-act="td-move">Move to ${to.date === e.date ? '' : fmt(to.date, { weekday: 'long' }) + ' '}${to.start}</button>` : ''}<button type="button" class="btn sm" data-act="td-skip">Skip it</button></span>`}</li>`).join('')}</ul>`;
+}
+function tdLineCard() {
+  const d = tdShown(), p = dayPlan(d), bad = new Set(p.clash.map(c => c.e.id)), rows = p.list.filter(e => !p.min || p.shifts.includes(e)).map(e => ({ e, at: e.start || '', shift: p.shifts.includes(e) })), rest = p.list.length - rows.length;
+  if (p.win && !p.min && p.calls < p.target) rows.push({ at: toTime(p.win[0]), idea: plural(p.target - p.calls, 'sales call'), end: toTime(p.win[1]) });
+  rows.push(...tdIdeas(p));
+  if (!rows.length && !rest) return empty('Nothing is planned. Press + to add a block.');
+  return `<div class="td-line">${rows.sort((a, b) => a.at.localeCompare(b.at)).map(({ e, at, shift, idea, end }) => idea ? `<div class="td-row idea"><time>${at}</time><span class="td-dot"></span><div><b>${idea}</b><small>Suggested, until ${end}</small></div></div>`
+    : `<div class="td-row ${shift ? 'shift' : ''} ${e.done ? 'done' : ''}" data-id="${esc(e.id)}"><time>${esc(at || (e.allDay ? 'All day' : 'Any time'))}</time>${shift ? '<span class="td-dot"></span>' : checkBtn('done-event', e.done, 'Done: ' + e.title)}<div><b>${shift ? 'Work' : esc(e.title)}</b><small>${e.end ? 'Until ' + esc(e.end) : ''}${bad.has(e.id) ? ' <span class="tag hot">Clash</span>' : ''}</small></div></div>`).join('')}${rest ? `<p class="muted small">${plural(rest, 'other block')} can wait. Nothing is moved or deleted.</p>` : ''}</div>`;
+}
+function tdForm() {
+  const s = tdSet();
+  form({ title: 'Today', info: '<p class="muted small">A block is a shift when its calendar\'s name has one of these words, or its title starts with one.</p>', values: s,
+    fields: [{ k: 'words', label: 'Shift words, with commas between', req: 1 }, { k: 'travel', label: 'Minutes to get to work', type: 'number', min: 0, max: 240, half: 1, req: 1 }, { k: 'goal', label: 'Sales calls a week', type: 'number', min: 1, max: 100, half: 1, req: 1 }, { k: 'link', label: 'Link to your call list', ph: 'https://' }],
+    onSave: v => { if (v.link && !safeUrl(v.link)) return 'That link does not look right.'; commit(() => setSetting('today', { words: v.words, travel: v.travel, goal: v.goal, link: v.link })); } });
+}
+const tdCards = () => { const d = tdShown(), p = dayPlan(d);
+  return [card('td-days', d === ymd() ? fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) : relDay(d).replace(/^./, c => c.toUpperCase()), 'full', tdDaysCard, () => `<button type="button" class="ib quiet" data-act="td-set" title="Settings for Today" aria-label="Settings for Today">${ic('gear')}</button>`),
+    ...(p.clash.length && !p.min ? [card('td-clash', p.clash.length === 1 ? 'One thing clashes' : `${p.clash.length} things clash`, 'full tone t-coral', tdClashCard)] : []),
+    card('td-must', 'Must-dos', 's4 td3', tdMustCard), card('td-work', 'Work', 's4 td3 tone t-cream', tdWorkCard), card('td-call', 'Call window', `s4 td3 ${p.win && !p.min ? 'tone t-mint' : ''}`, tdCallCard),
+    card('td-line', 'Your day', 'full', tdLineCard)]; };
+
 const PAGES = {
+  today: { t: 'Today', n: 'Today', cards: () => tdCards() },
   week: { t: 'This Week', n: 'This Week', cards: () => [
     card('mail', 'Mail check', 'full', mailCard),
     card('daylog', 'Daily log', 'full', dayLogCard),
@@ -3116,7 +3306,7 @@ const PAGES = {
     card('board', 'Pipeline', 'full', () => board('job', JSTAT, jobHtml, { saved: 'Jobs you want to apply for', applied: 'Sent applications', interview: 'Interviews', offer: 'Offers', closed: 'Rejected or dropped' }, 'five'), () => add('job', 'Job'))] },
   focus: { t: 'Focus Timer', n: 'Focus', cards: () => [
     card('timer', 'Timer', 's7', focusCard, timerSwitches),
-    card('today', 'Today', 's5', sessionsCard, () => add('session', 'Session')), card('fweek', 'Focus minutes this week', 'full', focusWeekCard)] },
+    card('today', 'Focus sessions today', 's5', sessionsCard, () => add('session', 'Session')), card('fweek', 'Focus minutes this week', 'full', focusWeekCard)] },
   notes: { t: 'Quick Notes', n: 'Notes', cards: () => [
     card('quick', 'New note', 'full', quickNote), ...(things().length ? [card('things', 'My things', 'full', thingsCard)] : []), card('fold', 'Folders', 's3', foldersCard, () => add('folder', 'Folder')),
     card('list', 'Notes', 's9', () => `<div id="note-list">${noteList()}</div>`, () => `<input id="n-search" type="search" placeholder="Search all notes" aria-label="Search all notes" style="flex:1 1 120px;width:auto;min-width:0;max-width:260px" value="${esc(search)}">`)] },
@@ -3129,8 +3319,8 @@ const PAGES = {
     card('spend', 'Where the money went', 's4', spendCard), card('tx', 'All entries this month', 's8', txCard), card('line', 'Through the month', 'full', lineCard),
     ...(moneySet().track ? [card('track', moneySet().track.cat, 's6', trackCard)] : []), card('hist', 'Month history', moneySet().track ? 's6' : 'full', historyCard)] }
 };
-const MAIN4 = ['week', 'projects', 'jobs', 'notes'];
-let page = 'week';
+const MAIN4 = ['today', 'week', 'projects', 'notes'];
+let page = 'today';
 
 function layout() {
   const defs = PAGES[page].cards(), s = setting('layout-' + page, { order: [], hidden: [] });
@@ -3141,18 +3331,12 @@ function layout() {
 const screenKind = () => innerWidth > 1280 ? 'big' : innerWidth > 760 ? 'mid' : '';   // on a phone every box is full width
 
 /* ---------- briefing ---------- */
-function briefing() {
+function briefing() {   // one line; the whole day is on the Today page, so there it only tells what that page does not
   if (!setting('brief', { on: true }).on) return '';
-  const t = ymd(), today = eventsOn(t), ev = today.filter(e => !e.info), info = today.filter(e => e.info), top = topTasks(), late = overdue(), hide = `<button class="ib" data-act="brief" title="Hide briefing" aria-label="Hide briefing">${ic('eyeoff')}</button>`;
-  if (page !== 'week') {
-    const next = ev.find(e => !e.done && eventEnd(e) > new Date());
-    return `<section class="brief slim glass" aria-label="Daily briefing"><span><b>${fmt(t, { weekday: 'long' })}</b></span><span>${next ? `Next: <b>${esc(next.title)}</b> ${esc(next.start || '')}` : ev.length ? 'No more blocks today' : 'No blocks today'}</span>${top[0] ? `<span>Top task: <b>${esc(top[0].title)}</b></span>` : ''}${late.length ? `<button type="button" class="hot" data-act="late-all">${ic('alert')}${late.length} overdue</button>` : ''}${hide}</section>`;
-  }
-  const more = (l, n) => l.length > n ? `<li class="none">and ${l.length - n} more</li>` : '';
-  return `<section class="brief glass" aria-label="Daily briefing"><div>${hide}<div class="label">Daily briefing</div><div class="day-num">${fmt(t, { day: 'numeric' })}</div><div class="day">${fmt(t, { weekday: 'long' })}<br>${fmt(t, { month: 'long' })}</div>${info.length ? `<p class="muted small" style="margin:6px 0 0">${info.map(e => esc(e.title)).join(', ')}</p>` : ''}</div>
-    <div class="tone t-cream"><div class="label">Today</div><ul>${ev.slice(0, 4).map(e => `<li class="${e.done ? 'done' : e.skip ? 'skip' : ''}" data-id="${esc(e.id)}"><time>${esc(e.start || (e.allDay ? 'All day' : 'Any time'))}</time><b title="${esc(e.title)}">${esc(e.title)}</b>${workOn(e) ? focusBtn('event', e.title, 'go') : ''}</li>`).join('') || '<li class="none">No blocks today</li>'}${more(ev, 4)}</ul></div>
-    <div><div class="label">Top tasks</div><ul>${top.map(k => `<li data-id="${esc(k.id)}"><b title="${esc(k.title)}">${esc(k.title)}</b>${isDay(k.due) ? `<small>${relDay(k.due)}</small>` : ''}${focusBtn('task', k.title, 'go')}</li>`).join('') || '<li class="none">Star a task to see it here</li>'}</ul></div>
-    <div class="${late.length ? 'late tone t-coral' : ''}"><div class="label">${late.length ? ic('alert') : ''}Overdue</div>${late.length ? `<b class="count">${late.length}</b><ul class="latelist">${late.slice(0, 3).map(o => lateRow(o)).join('')}</ul><p class="late-f"><button type="button" class="mini" data-act="late-all">Move all to today</button>${late.length > 3 ? `<button type="button" class="mini" data-act="late-all">Show all ${late.length}</button>` : ''}</p>` : '<ul><li class="none">Nothing overdue</li></ul>'}</div></section>`;
+  const t = ymd(), ev = eventsOn(t).filter(e => !e.info), top = topTasks(), late = overdue(), here = page === 'today';
+  if (here && !top[0] && !late.length) return '';
+  const next = ev.find(e => !e.done && eventEnd(e) > new Date());
+  return `<section class="brief slim glass" aria-label="Daily briefing">${here ? '' : `<span><b>${fmt(t, { weekday: 'long' })}</b></span><span>${next ? `Next: <b>${esc(next.title)}</b> ${esc(next.start || '')}` : ev.length ? 'No more blocks today' : 'No blocks today'}</span>`}${top[0] ? `<span>Top task: <b>${esc(top[0].title)}</b></span>` : ''}${late.length ? `<button type="button" class="hot" data-act="late-all">${ic('alert')}${late.length} overdue</button>` : ''}<button class="ib" data-act="brief" title="Hide briefing" aria-label="Hide briefing">${ic('eyeoff')}</button></section>`;
 }
 
 /* ---------- motion ----------
@@ -3372,13 +3556,13 @@ function render() {
   dropped = null;
   lateDraw?.();
 }
-function go(p) { if (!PAGES[p]) p = 'week'; const same = p === page;
+function go(p) { if (!PAGES[p]) p = 'today'; const same = p === page;
   if (page === 'spotify' && p !== 'spotify') spForget();
   if (p !== 'quest') qfSip.error = '';   // an old "not saved" is not news next time
   // a speaker with nothing on it is forgotten when you leave the music page
   if (p !== 'spotify' && !(SPD.state?.sonos && SPD.state.item)) { SPD.stick = null; if (SPD.pick) { SPD.pick = null; SPD.asked = 0; } }
   page = p; if (p === 'quest') qfLoad(); if (location.hash.slice(1) !== p) history.pushState(null, '', '#' + p); render(); if (!same) { scrollTo(0, 0); enter(); } }
-addEventListener('popstate', () => { const was = page; page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week'; if (was === 'spotify' && page !== was) spForget(); render(); if (page !== was) enter(); if (page === 'quest') qfLoad(); });
+addEventListener('popstate', () => { const was = page; page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'today'; if (was === 'spotify' && page !== was) spForget(); render(); if (page !== was) enter(); if (page === 'quest') qfLoad(); });
 
 /* ============================================================
    Dialogs, menus, toasts
@@ -3719,7 +3903,7 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); return quick(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'n' || e.key === 'N' || e.key === '/') { e.preventDefault(); quick(); }
-  else if (/^[1-8]$/.test(e.key)) go(Object.keys(PAGES)[+e.key - 1]);
+  else if (/^[1-9]$/.test(e.key)) go(Object.keys(PAGES)[+e.key - 1]);
 });
 
 /* ============================================================
@@ -3752,6 +3936,16 @@ const ACT = {
   late: el => { const id = el.closest('[data-late]').dataset.late, o = overdue().find(x => x.id === id); if (o) actLate(o, el.dataset.do || 'done', el.getBoundingClientRect()); },
   'late-done': el => ACT.late(el),
   'late-all': () => lateDialog(),
+  'td-day': el => { tdDay = el.dataset.d; render(); },
+  'td-set': () => tdForm(),
+  'td-open': () => { tdDay = null; go('today'); },
+  'td-checkin': () => { weekStart = monday(tdShown()); checkinDialog(); },
+  'td-call': el => { const d = ymd(), x = dayData(d), calls = Math.max(0, (x.calls || 0) + +el.dataset.by), goal = dayPlan(d).target, sale = calls >= goal && goal > 0;
+    if (sale && !x.sale) burst(el.getBoundingClientRect()); commit(() => dayPatch(d, { calls, ...(sale ? { sale } : {}) })); },
+  'td-move': el => { const id = idOf(el), to = tdMoves(tdShown()).find(c => c.e.id === id)?.to, e = thing({ kind: 'event', id }); if (!to) return toast('There is no free time for it in the next week.');
+    const time = { start: to.start, end: to.end }, msg = `Moved to ${relDay(to.date)} ${to.start}`;
+    if (id.startsWith('g:')) return gMove(id, to.date, { time, msg }); commit(() => patch(id, { date: to.date, ...time, ...(e.endDate ? { endDate: to.date } : {}) }), msg); },
+  'td-skip': el => { const id = idOf(el), e = thing({ kind: 'event', id }); if (e) commit(() => id.startsWith('g:') ? gMark(e, { skip: true }) : patch(id, { skip: true }), `Skipped "${short(e.title)}"`); },
   'dl-open': el => { const open = el.getAttribute('aria-expanded') === 'true'; dayOpen = open ? '' : el.dataset.d; render(); },
   'dl-tick': el => { const d = el.dataset.d, k = el.dataset.k, on = !dayData(d)[k]; if (on) burst(el.getBoundingClientRect()); commit(() => dayPatch(d, { [k]: on })); },
   'dl-free': el => { const d = el.dataset.d, w = monday(d); commit(() => weekPatch(w, { free: weekData(w).free === d ? '' : d })); },
@@ -4306,7 +4500,7 @@ const back = new URLSearchParams(location.search);
 if (location.search) history.replaceState(null, '', location.pathname + location.hash);
 const fromSpotify = back.get('state')?.startsWith('sp-'); const fromSonos = back.get('state')?.startsWith('so-');
 if (fromSpotify || fromSonos) history.replaceState(null, '', '#spotify');
-page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'week';
+page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'today';
 $('#fab').innerHTML = ic('plus');
 applyMotion(); applyLook(); render(); if (session) enter(); tick(); sync();
 if (back.has('state') && (back.has('code') || back.has('error'))) (fromSpotify ? spReturn : fromSonos ? soReturn : gReturn)(back);
